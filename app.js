@@ -71,8 +71,8 @@ async function boot() {
   await loadCouple();
 }
 async function loadCouple() {
-  const { data } = await sb.from("couples").select("*").or(`user_a.eq.${user.id},user_b.eq.${user.id}`).limit(1);
-  couple = data && data[0];
+  const { data } = await sb.from("couples").select("*").or(`user_a.eq.${user.id},user_b.eq.${user.id}`);
+  couple = (data || []).find((c) => c.user_b) || (data && data[0]);
   if (couple && couple.user_b) { await enterHome(); return; }
   show("pair");
   if (couple) showKey(couple.invite_key);
@@ -130,7 +130,7 @@ function renderProfile() {
 document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
-  if (b.dataset.v === "chat") scrollBottom("chat");
+  if (b.dataset.v === "chat") { scrollBottom("chat"); markSeen(); }
   if (b.dataset.v === "ai") scrollBottom("ai-log");
 }));
 function scrollBottom(id) { const e = $(id); requestAnimationFrame(() => (e.scrollTop = e.scrollHeight)); }
@@ -169,11 +169,40 @@ function shrink(file, max) {
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
-  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at").limit(300);
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(300);
   $("chat").innerHTML = "";
-  for (const m of data || []) await addMsg(m);
+  for (const m of (data || []).reverse()) await addMsg(m);
   scrollBottom("chat");
+  markSeen();
 }
+function ticks(m) { return m.read_at ? " ✓✓ കണ്ടു" : m.delivered_at ? " ✓✓" : " ✓"; }
+function setStatus(m) {
+  const t = document.querySelector(`[data-id="${m.id}"] small`);
+  if (t && m.sender === user.id) t.textContent = fmt(m.created_at) + ticks(m);
+}
+function markSeen() {
+  if (!couple || !couple.user_b) return;
+  const open = !document.hidden && $("v-chat").classList.contains("on");
+  sb.rpc("mark_messages", { c: couple.id, seen: open }).then(() => {}, () => {});
+}
+// fallback when realtime is slow or off: fetch recent rows and update
+let syncing = false;
+async function sync() {
+  if (!couple || !couple.user_b || document.hidden || syncing) return;
+  syncing = true;
+  try {
+    const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(30);
+    let fresh = false;
+    for (const m of (data || []).reverse()) {
+      if (document.querySelector(`[data-id="${m.id}"]`)) setStatus(m);
+      else { await addMsg(m); fresh = true; }
+    }
+    if (fresh) scrollBottom("chat");
+    markSeen();
+  } finally { syncing = false; }
+}
+setInterval(sync, 4000);
+document.addEventListener("visibilitychange", sync);
 async function signed(path) {
   if (urlCache[path]) return urlCache[path];
   const { data } = await sb.storage.from("media").createSignedUrl(path, 3600);
@@ -183,21 +212,22 @@ async function addMsg(m) {
   if (document.querySelector(`[data-id="${m.id}"]`)) return;
   const d = document.createElement("div");
   d.className = "msg " + (m.sender === user.id ? "me" : "them"); d.dataset.id = m.id;
+  $("chat").appendChild(d); // add first so a second copy is never created while media loads
   if (m.kind === "text") d.append(document.createTextNode(m.body));
   else if (m.kind === "photo") { const i = document.createElement("img"); i.src = await signed(m.media_path); d.append(i); }
   else if (m.kind === "voice") { const a = document.createElement("audio"); a.controls = true; a.src = await signed(m.media_path); d.append(a); }
-  const t = document.createElement("small"); t.textContent = fmt(m.created_at); d.append(t);
-  $("chat").appendChild(d);
+  const t = document.createElement("small"); t.textContent = fmt(m.created_at) + (m.sender === user.id ? ticks(m) : ""); d.append(t);
 }
 async function sendMsg(row) {
   const { data, error } = await sb.from("messages").insert({ couple_id: couple.id, sender: user.id, ...row }).select().single();
-  if (error) return toast(error.message);
+  if (error) { toast(error.message); return false; }
   await addMsg(data); scrollBottom("chat");
+  return true;
 }
 $("c-send").onclick = async () => {
   const body = $("c-text").value.trim(); if (!body) return;
   $("c-text").value = ""; autosize($("c-text"));
-  await sendMsg({ kind: "text", body });
+  if (!(await sendMsg({ kind: "text", body }))) { $("c-text").value = body; autosize($("c-text")); }
 };
 $("c-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); $("c-send").click(); } });
 $("c-text").addEventListener("input", (e) => autosize(e.target));
@@ -297,8 +327,15 @@ function aiBubble(who, text) {
 async function askAI(payload, spoken) {
   const wait = aiBubble("them", "…");
   const { data, error } = await sb.functions.invoke("assistant", { body: { ...payload, history: aiHistory } });
-  if (error || !data || data.error) { wait.textContent = "ക്ഷമിക്കണം, ഇപ്പോൾ മറുപടി തരാൻ പറ്റുന്നില്ല. (" + ((data && data.error) || (error && error.message) || "error") + ")"; return; }
+  if (error || !data || data.error) {
+    let why = (data && data.error) || (error && error.message) || "error";
+    try { const j = await error.context.json(); why = `${error.context.status}: ${j.error || j.message || why}`; } catch (e) {}
+    wait.textContent = "ക്ഷമിക്കണം, ഇപ്പോൾ മറുപടി തരാൻ പറ്റുന്നില്ല. (" + why + ")"; return;
+  }
   wait.textContent = data.reply;
+  const send = document.createElement("button"); send.className = "chip"; send.textContent = "💌 പങ്കാളിക്ക് അയക്കൂ";
+  send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: data.transcript })) toast("അയച്ചു"); else send.disabled = false; };
+  wait.after(send);
   if (payload.audio_b64) { const last = [...$("ai-log").querySelectorAll(".msg.me")].pop(); if (last) last.textContent = data.transcript; }
   aiHistory.push({ role: "user", content: data.transcript }, { role: "assistant", content: data.reply });
   await sb.from("assistant_messages").insert([{ user_id: user.id, role: "user", content: data.transcript }, { user_id: user.id, role: "assistant", content: data.reply }]);
@@ -321,7 +358,9 @@ $("ai-mic").onclick = async () => {
 /* ---------- REALTIME ---------- */
 function subscribeAll() {
   chatSub = sb.channel("msgs").on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `couple_id=eq.${couple.id}` },
-    async (pl) => { if (pl.new.sender !== user.id) { await addMsg(pl.new); scrollBottom("chat"); } }).subscribe();
+    async (pl) => { if (pl.new.sender !== user.id) { await addMsg(pl.new); scrollBottom("chat"); markSeen(); } })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `couple_id=eq.${couple.id}` },
+    (pl) => setStatus(pl.new)).subscribe();
   moodSub = sb.channel("moods").on("postgres_changes", { event: "INSERT", schema: "public", table: "moods", filter: `couple_id=eq.${couple.id}` },
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "പങ്കാളി") + ": " + pl.new.mood); } }).subscribe();
 }
