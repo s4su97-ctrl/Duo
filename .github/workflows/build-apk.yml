@@ -39,6 +39,14 @@ jobs:
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
+      - name: Use the same signing key every build
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          test -n "$KS" || { echo "Secret DEBUG_KEYSTORE_B64 is missing"; exit 1; }
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+
       - name: Build APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
