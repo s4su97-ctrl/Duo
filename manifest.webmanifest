@@ -3,8 +3,8 @@
   "short_name": "DUO",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f5f3ee",
-  "theme_color": "#a8b5a0",
+  "background_color": "#090c14",
+  "theme_color": "#090c14",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

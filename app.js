@@ -9,7 +9,9 @@ let user = null, me = null, couple = null, partner = null;
 let chatSub = null, moodSub = null, coupleSub = null;
 let signup = false;
 const urlCache = {};
-const MOODS = [["😊","Happy"],["🥰","Loved"],["😐","Okay"],["😴","Tired"],["😔","Sad"],["😠","Angry"],["😰","Stressed"],["🤒","Unwell"]];
+const ICONS = {"Happy": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 14q4 4 8 0M9 9.500v.500M15 9.500v.500\"/></svg>", "Loved": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11z\"/></svg>", "Okay": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 15h8M9 9.500v.500M15 9.500v.500\"/></svg>", "Tired": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z\"/></svg>", "Sad": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 16q4-4 8 0M9 9.500v.500M15 9.500v.500\"/></svg>", "Angry": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 16q4-3 8 0M7.500 8l3 1.500M16.500 8l-3 1.500\"/></svg>", "Stressed": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M7 15l2-1.500 2 1.500 2-1.500 2 1.500 2-1.500M9 9v1M15 9v1\"/></svg>", "Unwell": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14 14.500V5a2 2 0 0 0-4 0v9.500a4 4 0 1 0 4 0zM12 10v7\"/></svg>"};
+const MOODS = Object.keys(ICONS);
+const moodName = (s) => s.replace(/^[^A-Za-z]+/, "");
 const TAGS = ["Hungry","Watched a good movie","Missing you","Want to meet","Sleepy","Busy","Need some alone time","Call me"];
 let selMood = null, selTags = new Set();
 
@@ -289,12 +291,12 @@ async function startRec(btn) {
     const chunks = [];
     mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise((res) => (mr.onstop = () => { stream.getTracks().forEach((t) => t.stop()); res(new Blob(chunks, { type: mr.mimeType || "audio/webm" })); }));
-    mr.start(); btn.classList.add("rec"); btn.textContent = "⏹";
+    mr.start(); btn.classList.add("rec"); btn.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
     rec = { mr, done, btn };
   } catch (e) { toast("Microphone permission needed"); }
 }
 async function stopRec() {
-  const r = rec; rec = null; r.mr.stop(); r.btn.classList.remove("rec"); r.btn.textContent = "🎙️";
+  const r = rec; rec = null; r.mr.stop(); r.btn.classList.remove("rec"); r.btn.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   return r.done;
 }
 $("c-mic").onclick = async () => {
@@ -311,9 +313,9 @@ $("c-mic").onclick = async () => {
 /* ---------- MOOD ---------- */
 function buildMoodUI() {
   const g = $("mood-grid"); g.innerHTML = "";
-  MOODS.forEach(([e, n]) => {
-    const b = document.createElement("button"); b.innerHTML = `${e}<small>${n}</small>`;
-    b.onclick = () => { selMood = e + " " + n; [...g.children].forEach((x) => x.classList.toggle("on", x === b)); };
+  MOODS.forEach((n) => {
+    const b = document.createElement("button"); b.innerHTML = `${ICONS[n]}<small>${n}</small>`;
+    b.onclick = () => { selMood = n; [...g.children].forEach((x) => x.classList.toggle("on", x === b)); };
     g.appendChild(b);
   });
   const c = $("tag-chips"); c.innerHTML = "";
@@ -327,7 +329,7 @@ $("mood-save").onclick = async () => {
   if (!selMood) return toast("Pick a mood");
   const { error } = await sb.from("moods").insert({ couple_id: couple.id, user_id: user.id, mood: selMood, note: $("mood-note").value.trim(), tags: [...selTags] });
   if (error) return toast(error.message);
-  toast("Shared 💚"); $("mood-note").value = ""; loadMoodHistory();
+  toast("Shared"); $("mood-note").value = ""; loadMoodHistory();
 };
 async function loadPartnerMood() {
   const { data } = await sb.from("moods").select("*").eq("couple_id", couple.id).eq("user_id", partner.id).order("created_at", { ascending: false }).limit(1);
@@ -337,8 +339,8 @@ function renderPartnerMood(m) {
   const box = $("partner-mood"); box.innerHTML = "";
   const h = document.createElement("h3"); h.textContent = (partner.name || "Partner") + " right now"; box.append(h);
   if (!m) { const w = document.createElement("div"); w.className = "wait"; w.textContent = "Nothing shared yet"; box.append(w); return; }
-  const big = document.createElement("div"); big.className = "big"; big.textContent = m.mood.split(" ")[0]; box.append(big);
-  const l = document.createElement("div"); l.style.textAlign = "center"; l.style.fontWeight = "700"; l.textContent = m.mood.split(" ").slice(1).join(" "); box.append(l);
+  const big = document.createElement("div"); big.className = "big"; big.innerHTML = ICONS[moodName(m.mood)] || ""; box.append(big);
+  const l = document.createElement("div"); l.style.textAlign = "center"; l.style.fontWeight = "700"; l.textContent = moodName(m.mood); box.append(l);
   (m.tags || []).forEach((t) => { const c = document.createElement("span"); c.className = "chip on tag"; c.textContent = t; box.append(c); });
   if (m.note) { const n = document.createElement("p"); n.textContent = m.note; box.append(n); }
   const s = document.createElement("small"); s.style.color = "var(--mute)"; s.textContent = new Date(m.created_at).toLocaleString(); box.append(s);
@@ -386,7 +388,7 @@ async function loadMoodHistory() {
   const c = card("mood-history");
   c.append(el("h3", "Mood history"));
   if (!data || !data.length) return c.append(el("p", "Nothing yet"));
-  data.forEach((m) => c.append(el("p", new Date(m.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " · " + (m.user_id === user.id ? "You" : partner.name || "Partner") + " · " + m.mood + (m.tags && m.tags.length ? " · " + m.tags.join(", ") : ""))));
+  data.forEach((m) => c.append(el("p", new Date(m.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " · " + (m.user_id === user.id ? "You" : partner.name || "Partner") + " · " + moodName(m.mood) + (m.tags && m.tags.length ? " · " + m.tags.join(", ") : ""))));
 }
 async function refreshMoodTab() {
   if (!couple || !couple.user_b) return;
@@ -399,7 +401,7 @@ async function loadAI() {
   const { data } = await sb.from("assistant_messages").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
   aiHistory = (data || []).reverse().map((r) => ({ role: r.role, content: r.content }));
   $("ai-log").innerHTML = "";
-  if (!aiHistory.length) aiBubble("them", "Hi 💚 What's on your mind? Type, or tap 🎙️ and talk.");
+  if (!aiHistory.length) aiBubble("them", "Hi What's on your mind? Type, or tap the mic and talk.");
   aiHistory.forEach((h) => aiBubble(h.role === "user" ? "me" : "them", h.content));
   scrollBottom("ai-log");
 }
@@ -416,7 +418,7 @@ async function askAI(payload, spoken) {
     wait.textContent = "Sorry, I can't reply right now. (" + why + ")"; return;
   }
   wait.textContent = data.reply;
-  const send = document.createElement("button"); send.className = "chip"; send.textContent = "💌 Send to partner";
+  const send = document.createElement("button"); send.className = "chip"; send.textContent = "Send to partner";
   send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: data.transcript })) toast("Sent"); else send.disabled = false; };
   if (couple) wait.after(send);
   if (payload.audio_b64) { const last = [...$("ai-log").querySelectorAll(".msg.me")].pop(); if (last) last.textContent = data.transcript; }
@@ -434,7 +436,7 @@ $("ai-mic").onclick = async () => {
   const blob = await stopRec();
   if (blob.size < 1000) return;
   const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
-  aiBubble("me", "🎙️ …");
+  aiBubble("me", "Voice message…");
   await askAI({ audio_b64: b64, mime: blob.type }, true);
 };
 
@@ -445,7 +447,7 @@ function subscribeAll() {
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `couple_id=eq.${couple.id}` },
     (pl) => setStatus(pl.new)).subscribe();
   moodSub = sb.channel("moods").on("postgres_changes", { event: "INSERT", schema: "public", table: "moods", filter: `couple_id=eq.${couple.id}` },
-    (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + pl.new.mood); } }).subscribe();
+    (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
