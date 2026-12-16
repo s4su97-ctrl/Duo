@@ -9,8 +9,8 @@ let user = null, me = null, couple = null, partner = null;
 let chatSub = null, moodSub = null, coupleSub = null;
 let signup = false;
 const urlCache = {};
-const MOODS = [["😊","സന്തോഷം"],["🥰","സ്നേഹം"],["😐","ഓക്കെ"],["😴","ക്ഷീണം"],["😔","സങ്കടം"],["😠","ദേഷ്യം"],["😰","ടെൻഷൻ"],["🤒","വയ്യ"]];
-const TAGS = ["വിശക്കുന്നു","നല്ല സിനിമ കണ്ടു","മിസ് ചെയ്യുന്നു","കാണണം","ഉറക്കം വരുന്നു","തിരക്കിലാണ്","ഒറ്റയ്ക്കിരിക്കണം","വിളിക്കൂ"];
+const MOODS = [["😊","Happy"],["🥰","Loved"],["😐","Okay"],["😴","Tired"],["😔","Sad"],["😠","Angry"],["😰","Stressed"],["🤒","Unwell"]];
+const TAGS = ["Hungry","Watched a good movie","Missing you","Want to meet","Sleepy","Busy","Need some alone time","Call me"];
 let selMood = null, selTags = new Set();
 
 function show(id) {
@@ -35,20 +35,20 @@ $("a-toggle").onclick = () => {
   signup = !signup;
   $("a-name").classList.toggle("hide", !signup);
   $("a-go").textContent = signup ? "Create account" : "Sign in";
-  $("a-toggle").textContent = signup ? "അക്കൗണ്ട് ഉണ്ട്, സൈൻ ഇൻ" : "പുതിയ അക്കൗണ്ട് ഉണ്ടാക്കാം";
+  $("a-toggle").textContent = signup ? "I have an account, sign in" : "Create a new account";
   $("a-err").textContent = "";
 };
 $("a-go").onclick = async () => {
   const email = $("a-email").value.trim(), password = $("a-pass").value;
   $("a-err").textContent = "";
-  if (!email || password.length < 6) { $("a-err").textContent = "ഇമെയിലും 6+ അക്ഷര പാസ്‌വേഡും വേണം"; return; }
+  if (!email || password.length < 6) { $("a-err").textContent = "Email and a password of 6+ characters needed"; return; }
   $("a-go").disabled = true;
   let r;
   if (signup) r = await sb.auth.signUp({ email, password, options: { data: { name: $("a-name").value.trim() } } });
   else r = await sb.auth.signInWithPassword({ email, password });
   $("a-go").disabled = false;
   if (r.error) { $("a-err").textContent = r.error.message; return; }
-  if (signup && !r.data.session) { $("a-err").textContent = "ഇമെയിൽ വെരിഫൈ ചെയ്യൂ, എന്നിട്ട് സൈൻ ഇൻ ചെയ്യൂ"; return; }
+  if (signup && !r.data.session) { $("a-err").textContent = "Verify your email, then sign in"; return; }
   boot();
 };
 async function logout() { await sb.auth.signOut(); cleanup(); show("auth"); }
@@ -66,8 +66,8 @@ function cleanup() {
 $("p-logout").closest(".card").classList.add("hide");
 function showStartError(msg) {
   ["a-name", "a-email", "a-pass", "a-toggle"].forEach((id) => $(id).classList.add("hide"));
-  $("a-err").textContent = "തുറക്കാൻ പറ്റിയില്ല: " + msg;
-  $("a-go").textContent = "വീണ്ടും ശ്രമിക്കൂ";
+  $("a-err").textContent = "Could not open: " + msg;
+  $("a-go").textContent = "Try again";
   $("a-go").onclick = () => { $("a-err").textContent = ""; boot(); };
   show("auth");
 }
@@ -111,23 +111,23 @@ $("make-key").onclick = async () => {
 $("use-key").onclick = async () => {
   $("p-err").textContent = "";
   const k = $("enter-key").value.trim();
-  if (k.length < 6) { $("p-err").textContent = "കീ അടിക്കൂ"; return; }
+  if (k.length < 6) { $("p-err").textContent = "Enter the key"; return; }
   const { error } = await sb.rpc("redeem_key", { k });
-  if (error) { $("p-err").textContent = error.message.includes("invalid") ? "കീ തെറ്റാണ് അല്ലെങ്കിൽ ഉപയോഗിച്ചു" : error.message; return; }
+  if (error) { $("p-err").textContent = error.message.includes("invalid") ? "Wrong or already used key" : error.message; return; }
   loadCouple();
 };
 $("share-key").onclick = async () => {
-  const text = `DUO-യിൽ എന്നോടൊപ്പം ചേരൂ. നമ്മുടെ കീ: ${couple.invite_key}`;
+  const text = `Join me on DUO. Our key: ${couple.invite_key}`;
   if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} }
-  else { try { await navigator.clipboard.writeText(text); toast("കോപ്പി ചെയ്തു"); } catch (e) {} }
+  else { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) {} }
 };
 
 /* ---------- TRY WITHOUT PARTNER ---------- */
 const tryBtn = document.createElement("button");
-tryBtn.className = "link"; tryBtn.textContent = "✨ പങ്കാളി ഇല്ലാതെ അസിസ്റ്റൻ്റ് ടെസ്റ്റ് ചെയ്യൂ";
+tryBtn.className = "link"; tryBtn.textContent = "✨ Test the assistant without a partner";
 tryBtn.onclick = async () => {
   if (coupleSub) { sb.removeChannel(coupleSub); coupleSub = null; }
-  couple = null; partner = { id: null, name: "ടെസ്റ്റ്" };
+  couple = null; partner = { id: null, name: "Test" };
   show("home"); renderHeader(); renderProfile();
   document.querySelector('nav button[data-v="ai"]').click();
   document.querySelector("nav").classList.add("hide"); // chat and mood need a partner
@@ -149,7 +149,7 @@ async function enterHome() {
 }
 function renderHeader() {
   setAvatar($("h-av"), partner);
-  $("h-name").textContent = partner.name || "പങ്കാളി";
+  $("h-name").textContent = partner.name || "Partner";
   $("h-sub").textContent = "DUO";
 }
 function renderProfile() {
@@ -168,7 +168,7 @@ $("p-save").onclick = async () => {
   const name = $("p-name").value.trim();
   const { error } = await sb.from("profiles").update({ name }).eq("id", user.id);
   if (error) return toast(error.message);
-  me.name = name; renderProfile(); toast("സേവ് ചെയ്തു");
+  me.name = name; renderProfile(); toast("Saved");
 };
 $("p-pick").onclick = () => $("p-file").click();
 $("p-file").onchange = async (e) => {
@@ -179,7 +179,7 @@ $("p-file").onchange = async (e) => {
   if (up.error) return toast(up.error.message);
   const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
   await sb.from("profiles").update({ avatar_url: url }).eq("id", user.id);
-  me.avatar_url = url; renderProfile(); toast("ഫോട്ടോ മാറ്റി");
+  me.avatar_url = url; renderProfile(); toast("Photo changed");
 };
 function shrink(file, max) {
   return new Promise((res, rej) => {
@@ -203,10 +203,10 @@ async function loadChat() {
   scrollBottom("chat");
   markSeen();
 }
-function ticks(m) { return m.read_at ? " ✓✓ കണ്ടു" : m.delivered_at ? " ✓✓" : " ✓"; }
+function ticks(m) { return m.seen_at ? " ✓✓ Seen" : m.delivered_at ? " ✓✓" : " ✓"; }
 function setStatus(m) {
   const t = document.querySelector(`[data-id="${m.id}"] small`);
-  if (t && m.sender === user.id) t.textContent = fmt(m.created_at) + ticks(m);
+  if (t && m.sender_id === user.id) t.textContent = fmt(m.created_at) + ticks(m);
 }
 function markSeen() {
   if (!couple || !couple.user_b) return;
@@ -239,15 +239,15 @@ async function signed(path) {
 async function addMsg(m) {
   if (document.querySelector(`[data-id="${m.id}"]`)) return;
   const d = document.createElement("div");
-  d.className = "msg " + (m.sender === user.id ? "me" : "them"); d.dataset.id = m.id;
+  d.className = "msg " + (m.sender_id === user.id ? "me" : "them"); d.dataset.id = m.id;
   $("chat").appendChild(d); // add first so a second copy is never created while media loads
   if (m.kind === "text") d.append(document.createTextNode(m.body));
   else if (m.kind === "photo") { const i = document.createElement("img"); i.src = await signed(m.media_path); d.append(i); }
   else if (m.kind === "voice") { const a = document.createElement("audio"); a.controls = true; a.src = await signed(m.media_path); d.append(a); }
-  const t = document.createElement("small"); t.textContent = fmt(m.created_at) + (m.sender === user.id ? ticks(m) : ""); d.append(t);
+  const t = document.createElement("small"); t.textContent = fmt(m.created_at) + (m.sender_id === user.id ? ticks(m) : ""); d.append(t);
 }
 async function sendMsg(row) {
-  const { data, error } = await sb.from("messages").insert({ couple_id: couple.id, sender: user.id, ...row }).select().single();
+  const { data, error } = await sb.from("messages").insert({ couple_id: couple.id, sender_id: user.id, receiver_id: partner.id, ...row }).select().single();
   if (error) { toast(error.message); return false; }
   await addMsg(data); scrollBottom("chat");
   return true;
@@ -270,7 +270,7 @@ $("c-file").onchange = async (e) => {
     const up = await sb.storage.from("media").upload(path, blob, { contentType: "image/jpeg" });
     if (up.error) return toast(up.error.message);
     await sendMsg({ kind: "photo", media_path: path });
-  } catch (err) { toast("ഫോട്ടോ അയക്കാൻ പറ്റിയില്ല"); }
+  } catch (err) { toast("Could not send photo"); }
 };
 
 /* recorder */
@@ -285,7 +285,7 @@ async function startRec(btn) {
     const done = new Promise((res) => (mr.onstop = () => { stream.getTracks().forEach((t) => t.stop()); res(new Blob(chunks, { type: mr.mimeType || "audio/webm" })); }));
     mr.start(); btn.classList.add("rec"); btn.textContent = "⏹";
     rec = { mr, done, btn };
-  } catch (e) { toast("മൈക്ക് അനുമതി വേണം"); }
+  } catch (e) { toast("Microphone permission needed"); }
 }
 async function stopRec() {
   const r = rec; rec = null; r.mr.stop(); r.btn.classList.remove("rec"); r.btn.textContent = "🎙️";
@@ -318,10 +318,10 @@ function buildMoodUI() {
   });
 }
 $("mood-save").onclick = async () => {
-  if (!selMood) return toast("മൂഡ് തിരഞ്ഞെടുക്കൂ");
+  if (!selMood) return toast("Pick a mood");
   const { error } = await sb.from("moods").insert({ couple_id: couple.id, user_id: user.id, mood: selMood, note: $("mood-note").value.trim(), tags: [...selTags] });
   if (error) return toast(error.message);
-  toast("അറിയിച്ചു 💚"); $("mood-note").value = "";
+  toast("Shared 💚"); $("mood-note").value = "";
 };
 async function loadPartnerMood() {
   const { data } = await sb.from("moods").select("*").eq("couple_id", couple.id).eq("user_id", partner.id).order("created_at", { ascending: false }).limit(1);
@@ -329,8 +329,8 @@ async function loadPartnerMood() {
 }
 function renderPartnerMood(m) {
   const box = $("partner-mood"); box.innerHTML = "";
-  const h = document.createElement("h3"); h.textContent = (partner.name || "പങ്കാളി") + " ഇപ്പോൾ"; box.append(h);
-  if (!m) { const w = document.createElement("div"); w.className = "wait"; w.textContent = "ഇതുവരെ ഒന്നും പങ്കിട്ടിട്ടില്ല"; box.append(w); return; }
+  const h = document.createElement("h3"); h.textContent = (partner.name || "Partner") + " right now"; box.append(h);
+  if (!m) { const w = document.createElement("div"); w.className = "wait"; w.textContent = "Nothing shared yet"; box.append(w); return; }
   const big = document.createElement("div"); big.className = "big"; big.textContent = m.mood.split(" ")[0]; box.append(big);
   const l = document.createElement("div"); l.style.textAlign = "center"; l.style.fontWeight = "700"; l.textContent = m.mood.split(" ").slice(1).join(" "); box.append(l);
   (m.tags || []).forEach((t) => { const c = document.createElement("span"); c.className = "chip on tag"; c.textContent = t; box.append(c); });
@@ -344,7 +344,7 @@ async function loadAI() {
   const { data } = await sb.from("assistant_messages").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
   aiHistory = (data || []).reverse().map((r) => ({ role: r.role, content: r.content }));
   $("ai-log").innerHTML = "";
-  if (!aiHistory.length) aiBubble("them", "ഹായ് 💚 മനസ്സിൽ എന്താണ്? ടൈപ്പ് ചെയ്യാം, അല്ലെങ്കിൽ 🎙️ അമർത്തി പറയാം.");
+  if (!aiHistory.length) aiBubble("them", "Hi 💚 What's on your mind? Type, or tap 🎙️ and talk.");
   aiHistory.forEach((h) => aiBubble(h.role === "user" ? "me" : "them", h.content));
   scrollBottom("ai-log");
 }
@@ -358,16 +358,16 @@ async function askAI(payload, spoken) {
   if (error || !data || data.error) {
     let why = (data && data.error) || (error && error.message) || "error";
     try { const j = await error.context.json(); why = `${error.context.status}: ${j.error || j.message || why}`; } catch (e) {}
-    wait.textContent = "ക്ഷമിക്കണം, ഇപ്പോൾ മറുപടി തരാൻ പറ്റുന്നില്ല. (" + why + ")"; return;
+    wait.textContent = "Sorry, I can't reply right now. (" + why + ")"; return;
   }
   wait.textContent = data.reply;
-  const send = document.createElement("button"); send.className = "chip"; send.textContent = "💌 പങ്കാളിക്ക് അയക്കൂ";
-  send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: data.transcript })) toast("അയച്ചു"); else send.disabled = false; };
+  const send = document.createElement("button"); send.className = "chip"; send.textContent = "💌 Send to partner";
+  send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: data.transcript })) toast("Sent"); else send.disabled = false; };
   if (couple) wait.after(send);
   if (payload.audio_b64) { const last = [...$("ai-log").querySelectorAll(".msg.me")].pop(); if (last) last.textContent = data.transcript; }
   aiHistory.push({ role: "user", content: data.transcript }, { role: "assistant", content: data.reply });
   await sb.from("assistant_messages").insert([{ user_id: user.id, role: "user", content: data.transcript }, { user_id: user.id, role: "assistant", content: data.reply }]);
-  if (spoken && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(data.reply); u.lang = "ml-IN"; speechSynthesis.speak(u); }
+  if (spoken && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(data.reply); u.lang = /[\u0D00-\u0D7F]/.test(data.reply) ? "ml-IN" : "en-IN"; speechSynthesis.speak(u); }
 }
 $("ai-send").onclick = async () => {
   const text = $("ai-text").value.trim(); if (!text) return;
@@ -386,11 +386,11 @@ $("ai-mic").onclick = async () => {
 /* ---------- REALTIME ---------- */
 function subscribeAll() {
   chatSub = sb.channel("msgs").on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `couple_id=eq.${couple.id}` },
-    async (pl) => { if (pl.new.sender !== user.id) { await addMsg(pl.new); scrollBottom("chat"); markSeen(); } })
+    async (pl) => { if (pl.new.sender_id !== user.id) { await addMsg(pl.new); scrollBottom("chat"); markSeen(); } })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `couple_id=eq.${couple.id}` },
     (pl) => setStatus(pl.new)).subscribe();
   moodSub = sb.channel("moods").on("postgres_changes", { event: "INSERT", schema: "public", table: "moods", filter: `couple_id=eq.${couple.id}` },
-    (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "പങ്കാളി") + ": " + pl.new.mood); } }).subscribe();
+    (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + pl.new.mood); } }).subscribe();
 }
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
