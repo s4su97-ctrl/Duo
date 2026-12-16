@@ -11,10 +11,11 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
 <title>DUO</title>
+
 <style>
 :root{--sage:#a8b5a0;--sage-d:#6f806a;--cream:#f5f3ee;--ink:#242a24;--mute:#7b837a;--card:#fff;--me:#a8b5a0;--line:#e6e3dc}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;}
+html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 #app{height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;position:relative}
 .hide{display:none!important}
 button{font:inherit;cursor:pointer;border:0}
@@ -74,6 +75,7 @@ nav button.on{color:var(--sage-d);font-weight:700}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#242a24;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:9;max-width:90%}
 </style>
 </head>
+
 <body>
 <div id="app">
 
@@ -81,34 +83,34 @@ nav button.on{color:var(--sage-d);font-weight:700}
 <section id="auth" class="auth hide">
   <div class="logo"><i>💞</i>DUO</div>
   <h1>Closer, even when apart.</h1>
-  <p>നിങ്ങൾ രണ്ടുപേർക്ക് മാത്രമുള്ള സ്വകാര്യ ഇടം.</p>
+  <p>A private space just for the two of you.</p>
   <div class="sheet">
-    <input id="a-name" class="field hide" placeholder="നിങ്ങളുടെ പേര്" autocomplete="name">
+    <input id="a-name" class="field hide" placeholder="Your name" autocomplete="name">
     <input id="a-email" class="field" type="email" placeholder="Email" autocomplete="email">
     <input id="a-pass" class="field" type="password" placeholder="Password (6+)" autocomplete="current-password">
     <div id="a-err" class="err"></div>
     <button id="a-go" class="btn">Sign in</button>
-    <button id="a-toggle" class="link">പുതിയ അക്കൗണ്ട് ഉണ്ടാക്കാം</button>
+    <button id="a-toggle" class="link">Create a new account</button>
   </div>
 </section>
 
 <!-- PAIRING -->
 <section id="pair" class="auth hide">
-  <div class="logo"><i>🔑</i>Partner key</div>
-  <h1>പങ്കാളിയെ ബന്ധിപ്പിക്കാം</h1>
-  <p>ഒരാൾ കീ ഉണ്ടാക്കി മറ്റേയാൾക്ക് അയക്കുക. മറ്റേയാൾ അത് ഇവിടെ അടിക്കുക.</p>
+  <div class="logo"><i>🔑</i>Partner Connection</div>
+  <h1>Connect with your partner</h1>
+  <p>One person creates a key and shares it. The other person enters that key here.</p>
   <div class="sheet">
     <div id="my-key-wrap" class="hide">
-      <small>നിങ്ങളുടെ കീ (പങ്കാളിക്ക് അയക്കൂ)</small>
+      <small>Your connection key (share it with your partner)</small>
       <div id="my-key" class="keybox"></div>
-      <button id="share-key" class="btn ghost">കീ ഷെയർ ചെയ്യൂ</button>
-      <div class="wait">പങ്കാളി കീ അടിക്കാൻ കാത്തിരിക്കുന്നു…</div>
+      <button id="share-key" class="btn ghost">Share Key</button>
+      <div class="wait">Waiting for your partner to enter the key…</div>
     </div>
     <div id="pair-choose">
-      <button id="make-key" class="btn">എനിക്ക് പുതിയ കീ വേണം</button>
-      <div class="wait" style="padding:10px">അല്ലെങ്കിൽ</div>
-      <input id="enter-key" class="field" placeholder="പങ്കാളിയുടെ കീ" maxlength="8" style="text-transform:uppercase;text-align:center;letter-spacing:4px">
-      <button id="use-key" class="btn ghost">കീ ഉപയോഗിക്കൂ</button>
+      <button id="make-key" class="btn">Create a New Key</button>
+      <div class="wait" style="padding:10px">OR</div>
+      <input id="enter-key" class="field" placeholder="Enter your partner's key" maxlength="8" style="text-transform:uppercase;text-align:center;letter-spacing:4px">
+      <button id="use-key" class="btn ghost">Connect Using Key</button>
     </div>
     <div id="p-err" class="err"></div>
     <button id="p-out" class="link">Sign out</button>
@@ -121,73 +123,85 @@ nav button.on{color:var(--sage-d);font-weight:700}
     <div class="av" id="h-av"></div>
     <div class="t"><b id="h-name">…</b><small id="h-sub"></small></div>
   </header>
+
   <main>
+
+    <!-- CHAT -->
     <div id="v-chat" class="view on">
       <div id="chat" class="scroll"></div>
       <div class="composer">
         <button class="round" id="c-photo" title="Photo">📷</button>
-        <textarea id="c-text" rows="1" placeholder="സന്ദേശം…"></textarea>
-        <button class="round" id="c-mic" title="Voice">🎙️</button>
+        <textarea id="c-text" rows="1" placeholder="Type a message…"></textarea>
+        <button class="round" id="c-mic" title="Voice message">🎙️</button>
         <button class="round pri" id="c-send">➤</button>
         <input id="c-file" type="file" accept="image/*" hidden>
       </div>
     </div>
 
+    <!-- MOOD -->
     <div id="v-mood" class="view">
       <div class="scroll">
         <div class="card" id="partner-mood"></div>
         <div class="card">
-          <h3>ഇന്ന് എനിക്ക് എങ്ങനെ?</h3>
+          <h3>How am I feeling today?</h3>
           <div class="moods" id="mood-grid"></div>
         </div>
         <div class="card">
-          <h3>ഇപ്പോൾ</h3>
+          <h3>Right now</h3>
           <div class="chips" id="tag-chips"></div>
         </div>
         <div class="card">
-          <h3>ഒരു കുറിപ്പ് (ഓപ്ഷണൽ)</h3>
-          <textarea id="mood-note" class="field" rows="2" placeholder="മനസ്സിലുള്ളത്…"></textarea>
-          <button id="mood-save" class="btn">പങ്കാളിയെ അറിയിക്കൂ</button>
+          <h3>Add a note (Optional)</h3>
+          <textarea id="mood-note" class="field" rows="2" placeholder="Share what's on your mind…"></textarea>
+          <button id="mood-save" class="btn">Share with Partner</button>
         </div>
       </div>
     </div>
 
+    <!-- AI ASSISTANT -->
     <div id="v-ai" class="view">
       <div id="ai-log" class="scroll"></div>
       <div class="composer">
-        <textarea id="ai-text" rows="1" placeholder="മനസ്സ് തുറക്കൂ… ടൈപ്പ് ചെയ്യൂ അല്ലെങ്കിൽ സംസാരിക്കൂ"></textarea>
+        <textarea id="ai-text" rows="1" placeholder="Express your feelings… Type or speak"></textarea>
         <button class="round" id="ai-mic">🎙️</button>
         <button class="round pri" id="ai-send">➤</button>
       </div>
     </div>
 
+    <!-- PROFILE -->
     <div id="v-me" class="view">
       <div class="scroll">
         <div class="card" style="text-align:center">
           <div class="av" id="p-av" style="width:90px;height:90px;margin:0 auto 10px;font-size:34px"></div>
-          <button id="p-pick" class="link">ഫോട്ടോ മാറ്റൂ</button>
+          <button id="p-pick" class="link">Change Photo</button>
           <input id="p-file" type="file" accept="image/*" hidden>
-          <input id="p-name" class="field" placeholder="പേര്">
-          <button id="p-save" class="btn">സേവ് ചെയ്യൂ</button>
+          <input id="p-name" class="field" placeholder="Your name">
+          <button id="p-save" class="btn">Save Profile</button>
         </div>
         <div class="card">
-          <h3>അക്കൗണ്ട്</h3>
+          <h3>Account</h3>
           <div id="p-email" style="color:var(--mute);margin-bottom:10px"></div>
           <button id="p-logout" class="btn ghost">Sign out</button>
         </div>
       </div>
     </div>
+
   </main>
+
+  <!-- NAVIGATION -->
   <nav>
-    <button data-v="chat" class="on"><span>💬</span>ചാറ്റ്</button>
-    <button data-v="mood"><span>🌿</span>മൂഡ്</button>
-    <button data-v="ai"><span>✨</span>അസിസ്റ്റൻ്റ്</button>
-    <button data-v="me"><span>👤</span>ഞാൻ</button>
+    <button data-v="chat" class="on"><span>💬</span>Chat</button>
+    <button data-v="mood"><span>🌿</span>Mood</button>
+    <button data-v="ai"><span>✨</span>AI Assistant</button>
+    <button data-v="me"><span>👤</span>Profile</button>
   </nav>
+
 </section>
 </div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+
 </body>
 </html>
