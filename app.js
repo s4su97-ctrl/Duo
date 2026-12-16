@@ -153,6 +153,7 @@ async function enterHome() {
   buildMoodUI();
   await loadChat(); await loadPartnerMood(); await loadAI();
   subscribeAll();
+  if (canPush && Notification.permission === "granted") enablePush().catch(() => {});
 }
 function renderHeader() {
   setAvatar($("h-av"), partner);
@@ -202,6 +203,23 @@ function shrink(file, max) {
     img.onerror = () => rej(new Error("img")); img.src = u;
   });
 }
+
+/* ---------- NOTIFICATIONS ---------- */
+const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+async function enablePush() {
+  if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are blocked in phone settings");
+  const { data, error } = await sb.functions.invoke("push", { body: { action: "key" } });
+  if (error || !data.publicKey) throw new Error("Could not set up notifications");
+  const reg = await navigator.serviceWorker.ready;
+  const raw = atob(data.publicKey.replace(/-/g, "+").replace(/_/g, "/"));
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) }));
+  const { error: e2 } = await sb.from("push_tokens").upsert({ token: JSON.stringify(sub), user_id: user.id }, { onConflict: "token" });
+  if (e2) throw e2;
+}
+$("p-notify").onclick = async () => {
+  if (!canPush) return toast("iPhone: Share > Add to Home Screen, then open DUO from there. Android: open the web link in Chrome.");
+  try { await enablePush(); toast("Notifications on"); } catch (e) { toast(e.message); }
+};
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
@@ -258,6 +276,7 @@ async function sendMsg(row) {
   const { data, error } = await sb.from("messages").insert({ couple_id: couple.id, sender_id: user.id, receiver_id: partner.id, ...row }).select().single();
   if (error) { toast(error.message); return false; }
   await addMsg(data); scrollBottom("chat");
+  sb.functions.invoke("push", { body: { action: "send", message_id: data.id } }).catch(() => {});
   return true;
 }
 $("c-send").onclick = async () => {
@@ -418,9 +437,15 @@ async function askAI(payload, spoken) {
     wait.textContent = "Sorry, I can't reply right now. (" + why + ")"; return;
   }
   wait.textContent = data.reply;
-  const send = document.createElement("button"); send.className = "chip"; send.textContent = "Send to partner";
-  send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: data.transcript })) toast("Sent"); else send.disabled = false; };
-  if (couple) wait.after(send);
+  const note = (data.partner_message || "").trim();
+  if (couple && note) {
+    // show exactly what the partner will get; the user's own words are never sent
+    const box = document.createElement("div"); box.className = "msg them";
+    box.textContent = "To " + (partner.name || "your partner") + ":\n" + note; box.style.whiteSpace = "pre-wrap";
+    const send = document.createElement("button"); send.className = "chip"; send.textContent = "Send this to partner";
+    send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: "✦ DUO Assistant: " + note })) { send.textContent = "Sent"; toast("Sent"); } else send.disabled = false; };
+    wait.after(box); box.after(send); scrollBottom("ai-log");
+  }
   if (payload.audio_b64) { const last = [...$("ai-log").querySelectorAll(".msg.me")].pop(); if (last) last.textContent = data.transcript; }
   aiHistory.push({ role: "user", content: data.transcript }, { role: "assistant", content: data.reply });
   await sb.from("assistant_messages").insert([{ user_id: user.id, role: "user", content: data.transcript }, { user_id: user.id, role: "assistant", content: data.reply }]);
