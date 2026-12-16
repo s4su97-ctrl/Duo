@@ -61,9 +61,24 @@ function cleanup() {
 }
 
 /* ---------- BOOT ---------- */
+// signing out would lose a device identity for good, so there is no sign out
+["p-out", "p-logout"].forEach((id) => $(id).classList.add("hide"));
+$("p-logout").closest(".card").classList.add("hide");
+function showStartError(msg) {
+  ["a-name", "a-email", "a-pass", "a-toggle"].forEach((id) => $(id).classList.add("hide"));
+  $("a-err").textContent = "തുറക്കാൻ പറ്റിയില്ല: " + msg;
+  $("a-go").textContent = "വീണ്ടും ശ്രമിക്കൂ";
+  $("a-go").onclick = () => { $("a-err").textContent = ""; boot(); };
+  show("auth");
+}
 async function boot() {
-  const { data } = await sb.auth.getSession();
-  if (!data.session) { show("auth"); return; }
+  let { data } = await sb.auth.getSession();
+  if (!data.session) {
+    // no login screen: a private identity is created for this device
+    const r = await sb.auth.signInAnonymously();
+    if (r.error) { showStartError(r.error.message); return; }
+    data = r.data;
+  }
   user = data.session.user;
   let { data: p } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
   if (!p) { await sb.from("profiles").insert({ id: user.id, name: user.user_metadata?.name || "" }); p = { id: user.id, name: "" }; }
