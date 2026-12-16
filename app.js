@@ -153,7 +153,8 @@ async function enterHome() {
   buildMoodUI();
   await loadChat(); await loadPartnerMood(); await loadAI();
   subscribeAll();
-  if (canPush && Notification.permission === "granted") enablePush().catch(() => {});
+  if (nativePush) enableNativePush().catch((e) => toast(e.message));
+  else if (canPush && Notification.permission === "granted") enablePush().catch(() => {});
 }
 function renderHeader() {
   setAvatar($("h-av"), partner);
@@ -217,9 +218,26 @@ async function enablePush() {
   if (e2) throw e2;
 }
 $("p-notify").onclick = async () => {
+  if (nativePush) { try { await enableNativePush(); toast("Notifications on"); } catch (e) { toast(e.message); } return; }
   if (!canPush) return toast("iPhone: Share > Add to Home Screen, then open DUO from there. Android: open the web link in Chrome.");
   try { await enablePush(); toast("Notifications on"); } catch (e) { toast(e.message); }
 };
+
+// Android APK: notifications through Firebase (the WebView has no web push)
+const nativePush = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins.PushNotifications;
+let nativeReady = false;
+async function enableNativePush() {
+  if (!nativeReady) {
+    nativeReady = true;
+    await nativePush.addListener("registration", async (t) => {
+      const { error } = await sb.from("push_tokens").upsert({ token: t.value, user_id: user.id }, { onConflict: "token" });
+      if (error) toast("Notification setup failed: " + error.message);
+    });
+    await nativePush.addListener("registrationError", (e) => toast("Notification setup failed: " + e.error));
+  }
+  if ((await nativePush.requestPermissions()).receive !== "granted") throw new Error("Notifications are blocked in phone settings");
+  await nativePush.register();
+}
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
