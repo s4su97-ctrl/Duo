@@ -122,6 +122,19 @@ $("share-key").onclick = async () => {
   else { try { await navigator.clipboard.writeText(text); toast("കോപ്പി ചെയ്തു"); } catch (e) {} }
 };
 
+/* ---------- TRY WITHOUT PARTNER ---------- */
+const tryBtn = document.createElement("button");
+tryBtn.className = "link"; tryBtn.textContent = "✨ പങ്കാളി ഇല്ലാതെ അസിസ്റ്റൻ്റ് ടെസ്റ്റ് ചെയ്യൂ";
+tryBtn.onclick = async () => {
+  if (coupleSub) { sb.removeChannel(coupleSub); coupleSub = null; }
+  couple = null; partner = { id: null, name: "ടെസ്റ്റ്" };
+  show("home"); renderHeader(); renderProfile();
+  document.querySelector('nav button[data-v="ai"]').click();
+  document.querySelector("nav").classList.add("hide"); // chat and mood need a partner
+  await loadAI();
+};
+$("p-err").before(tryBtn);
+
 /* ---------- HOME ---------- */
 async function enterHome() {
   if (coupleSub) { sb.removeChannel(coupleSub); coupleSub = null; }
@@ -350,7 +363,7 @@ async function askAI(payload, spoken) {
   wait.textContent = data.reply;
   const send = document.createElement("button"); send.className = "chip"; send.textContent = "💌 പങ്കാളിക്ക് അയക്കൂ";
   send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: data.transcript })) toast("അയച്ചു"); else send.disabled = false; };
-  wait.after(send);
+  if (couple) wait.after(send);
   if (payload.audio_b64) { const last = [...$("ai-log").querySelectorAll(".msg.me")].pop(); if (last) last.textContent = data.transcript; }
   aiHistory.push({ role: "user", content: data.transcript }, { role: "assistant", content: data.reply });
   await sb.from("assistant_messages").insert([{ user_id: user.id, role: "user", content: data.transcript }, { user_id: user.id, role: "assistant", content: data.reply }]);
