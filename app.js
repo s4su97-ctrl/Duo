@@ -160,6 +160,7 @@ document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
   if (b.dataset.v === "chat") { scrollBottom("chat"); markSeen(); }
   if (b.dataset.v === "ai") scrollBottom("ai-log");
+  if (b.dataset.v === "mood") refreshMoodTab();
 }));
 function scrollBottom(id) { const e = $(id); requestAnimationFrame(() => (e.scrollTop = e.scrollHeight)); }
 
@@ -321,7 +322,7 @@ $("mood-save").onclick = async () => {
   if (!selMood) return toast("Pick a mood");
   const { error } = await sb.from("moods").insert({ couple_id: couple.id, user_id: user.id, mood: selMood, note: $("mood-note").value.trim(), tags: [...selTags] });
   if (error) return toast(error.message);
-  toast("Shared 💚"); $("mood-note").value = "";
+  toast("Shared 💚"); $("mood-note").value = ""; loadMoodHistory();
 };
 async function loadPartnerMood() {
   const { data } = await sb.from("moods").select("*").eq("couple_id", couple.id).eq("user_id", partner.id).order("created_at", { ascending: false }).limit(1);
@@ -336,6 +337,55 @@ function renderPartnerMood(m) {
   (m.tags || []).forEach((t) => { const c = document.createElement("span"); c.className = "chip on tag"; c.textContent = t; box.append(c); });
   if (m.note) { const n = document.createElement("p"); n.textContent = m.note; box.append(n); }
   const s = document.createElement("small"); s.style.color = "var(--mute)"; s.textContent = new Date(m.created_at).toLocaleString(); box.append(s);
+}
+
+/* ---------- PERIOD TRACKER + MOOD HISTORY ---------- */
+const DAY = 86400000;
+const dayNum = (d) => Math.round(Date.parse(d + "T00:00:00Z") / DAY);
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const nice = (n) => new Date(n * DAY).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+function card(id) {
+  let c = $(id);
+  if (!c) { c = el("div", "", "card"); c.id = id; $("v-mood").querySelector(".scroll").append(c); }
+  c.innerHTML = ""; return c;
+}
+async function loadPeriods() {
+  const c = card("period-card");
+  c.append(el("h3", "Period tracker"));
+  const { data, error } = await sb.from("periods").select("*").eq("couple_id", couple.id).order("start_date", { ascending: false }).limit(12);
+  if (error) return c.append(el("div", error.message, "err"));
+  c.innerHTML = ""; c.append(el("h3", "Period tracker"));
+  // one person's cycle: whoever logged the latest entry
+  const rows = data.filter((r) => r.user_id === data[0].user_id), last = rows[0];
+  if (!last) c.append(el("p", "No dates yet. Add the first day of the last period."));
+  else {
+    const gaps = rows.slice(0, -1).map((r, i) => dayNum(r.start_date) - dayNum(rows[i + 1].start_date)).filter((g) => g >= 15 && g <= 60);
+    const cycle = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : 28;
+    const start = dayNum(last.start_date), next = start + cycle, now = dayNum(today()), left = next - now;
+    c.append(el("p", (last.user_id === user.id ? "You" : partner.name || "Partner") + " · last started " + nice(start) + (last.end_date ? ", ended " + nice(dayNum(last.end_date)) : "")));
+    if (!last.end_date && now - start < 10) c.append(el("p", "Day " + (now - start + 1) + " of period"));
+    c.append(el("p", "Next expected: " + nice(next) + (left > 0 ? " (in " + left + " days)" : left === 0 ? " (today)" : " (" + -left + " days late)")));
+    const s = el("small", "Estimate only, using a " + cycle + "-day cycle. Not for preventing or planning pregnancy."); s.style.color = "var(--mute)"; c.append(s);
+  }
+  const input = el("input", "", "field"); input.type = "date"; input.max = today(); input.value = today(); c.append(input);
+  const button = (label, fn) => { const b = el("button", label, "btn ghost"); b.style.marginBottom = "8px"; b.onclick = async () => { if (!input.value) return; b.disabled = true; const r = await fn(input.value); b.disabled = false; if (r.error) return toast(r.error.message); loadPeriods(); }; c.append(b); };
+  button("Period started on this date", (d) => sb.from("periods").upsert({ couple_id: couple.id, user_id: user.id, start_date: d }, { onConflict: "user_id,start_date" }));
+  if (last && last.user_id === user.id) {
+    button("Period ended on this date", (d) => d < last.start_date ? { error: { message: "End date is before the start date" } } : sb.from("periods").update({ end_date: d }).eq("id", last.id));
+    button("Delete last entry", () => confirm("Delete the last entry?") ? sb.from("periods").delete().eq("id", last.id) : {});
+  }
+}
+async function loadMoodHistory() {
+  const { data } = await sb.from("moods").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(14);
+  const c = card("mood-history");
+  c.append(el("h3", "Mood history"));
+  if (!data || !data.length) return c.append(el("p", "Nothing yet"));
+  data.forEach((m) => c.append(el("p", new Date(m.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " · " + (m.user_id === user.id ? "You" : partner.name || "Partner") + " · " + m.mood + (m.tags && m.tags.length ? " · " + m.tags.join(", ") : ""))));
+}
+async function refreshMoodTab() {
+  if (!couple || !couple.user_b) return;
+  await loadPartnerMood(); await loadMoodHistory(); await loadPeriods();
 }
 
 /* ---------- ASSISTANT ---------- */
