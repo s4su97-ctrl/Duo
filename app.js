@@ -124,15 +124,20 @@ $("share-key").onclick = async () => {
 
 /* ---------- TRY WITHOUT PARTNER ---------- */
 const tryBtn = document.createElement("button");
-tryBtn.className = "link"; tryBtn.textContent = "✨ Test the assistant without a partner";
+tryBtn.className = "link"; tryBtn.textContent = "Skip for now, look around →";
 tryBtn.onclick = async () => {
   if (coupleSub) { sb.removeChannel(coupleSub); coupleSub = null; }
-  couple = null; partner = { id: null, name: "Test" };
-  show("home"); renderHeader(); renderProfile();
-  document.querySelector('nav button[data-v="ai"]').click();
-  document.querySelector("nav").classList.add("hide"); // chat and mood need a partner
+  couple = null; partner = { id: null, name: "Partner" };
+  show("home"); renderHeader(); renderProfile(); $("h-sub").textContent = "Preview: not connected";
+  buildMoodUI(); renderPartnerMood(null);
+  card("mood-history").append(el("h3", "Mood history"), el("p", "Nothing yet"));
+  card("period-card").append(el("h3", "Period tracker"), el("p", "Connect your partner to save dates."));
   await loadAI();
 };
+// preview mode: nothing that needs a partner is sent; reload the page to get back to pairing
+["c-send", "c-photo", "c-mic", "mood-save"].forEach((id) => document.addEventListener("click", (e) => {
+  if (!couple && e.target.closest("#" + id)) { e.stopImmediatePropagation(); toast("Connect your partner first"); }
+}, true));
 $("p-err").before(tryBtn);
 
 /* ---------- HOME ---------- */
