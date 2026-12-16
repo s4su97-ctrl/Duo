@@ -39,6 +39,21 @@ jobs:
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
+          # DUO launcher icon
+          command -v convert >/dev/null || sudo apt-get install -y imagemagick
+          RES=android/app/src/main/res
+          for x in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read d s f <<< "$x"
+            convert icon-512.png -resize ${s}x${s} $RES/mipmap-$d/ic_launcher.png
+            cp $RES/mipmap-$d/ic_launcher.png $RES/mipmap-$d/ic_launcher_round.png
+            convert icon-512.png -resize ${f}x${f} $RES/mipmap-$d/ic_launcher_foreground.png
+          done
+          mkdir -p $RES/mipmap-anydpi-v26
+          for n in ic_launcher ic_launcher_round; do
+            echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/duo_bg"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>' > $RES/mipmap-anydpi-v26/$n.xml
+          done
+          echo '<resources><color name="duo_bg">#f2f0e7</color></resources>' > $RES/values/duo_colors.xml
+
       - name: Use the same signing key every build
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
