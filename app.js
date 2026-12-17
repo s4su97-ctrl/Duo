@@ -65,7 +65,7 @@ function cleanup() {
 /* ---------- BOOT ---------- */
 // signing out would lose a device identity for good, so there is no sign out
 ["p-out", "p-logout"].forEach((id) => $(id).classList.add("hide"));
-$("p-logout").closest(".card").classList.add("hide");
+$("p-email").classList.add("hide"); // keep the card: it holds the notifications button
 function showStartError(msg) {
   ["a-name", "a-email", "a-pass", "a-toggle"].forEach((id) => $(id).classList.add("hide"));
   $("a-err").textContent = "Could not open: " + msg;
