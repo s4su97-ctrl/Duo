@@ -232,11 +232,12 @@ async function enablePush() {
   const { error: e2 } = await sb.from("push_tokens").upsert({ token: JSON.stringify(sub), user_id: user.id }, { onConflict: "token" });
   if (e2) throw e2;
 }
-$("p-notify").onclick = async () => {
+const notifyHandler = async () => {
   if (nativePush) { try { await enableNativePush(); toast("Notifications on"); } catch (e) { toast(e.message); } return; }
   if (!canPush) return toast("iPhone: Share > Add to Home Screen, then open DUO from there. Android: open the web link in Chrome.");
   try { await enablePush(); toast("Notifications on"); } catch (e) { toast(e.message); }
 };
+$("p-notify").onclick = notifyHandler; const nt=$("p-notify-top"); if(nt) nt.onclick = notifyHandler;
 
 // Android APK: notifications through Firebase (the WebView has no web push)
 const nativePush = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins.PushNotifications;
