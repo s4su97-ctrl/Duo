@@ -149,8 +149,8 @@ async function enterHome() {
 }
 function renderHeader() {
   setAvatar($("h-av"), partner);
-  $("h-name").textContent = partner.name || "Partner";
-  $("h-sub").textContent = (couple && couple.user_b) ? "DUO · connected" : "DUO · partner not connected yet";
+  $("h-name").textContent = "DUO";
+  const lines=["two hearts, one little world","closer, even when apart","your person, your home","small moments, big love"]; $("h-sub").textContent = lines[new Date().getDate()%lines.length];
 }
 
 function renderAccount() {
@@ -641,3 +641,6 @@ boot();
 })();
 
 $("fb-send").onclick=()=>{const text=$("fb-text").value.trim(); if(!text)return toast("Write feedback first"); const subject=encodeURIComponent("DUO feedback: "+$("fb-type").value+" ("+$("fb-rating").value+"/5)"); const body=encodeURIComponent(text+"\n\nFrom: "+(user&&user.email||"DUO user")); location.href="mailto:shameemkarattuchali@gmail.com?subject="+subject+"&body="+body;};
+
+$("partner-view").onclick=()=>{const m=document.createElement("div");m.className="partner-modal";const c=document.createElement("div");c.className="partner-card";if(partner.avatar_url){const i=document.createElement("img");i.src=partner.avatar_url;c.append(i);}const h=document.createElement("h2");h.textContent=partner.name||"Partner";const p=document.createElement("p");p.textContent="Your person in DUO";const b=document.createElement("button");b.className="btn";b.textContent="Close";b.onclick=()=>m.remove();c.append(h,p,b);m.append(c);m.onclick=e=>{if(e.target===m)m.remove();};document.body.append(m);};
+$("h-av").onclick=()=>$("partner-view").click();

@@ -153,6 +153,13 @@ header .t b{font-size:16px} header .t small{font-size:11px}
 nav button{font-size:10px} .chip{font-size:12px} .mem-cap b{font-size:16px}
 /* Old phone light mode */
 .mem-slide img{animation:none}.msg,.card,nav{box-shadow:none}*{scroll-behavior:auto}
+/* Pure glass bubbles */
+#chat{background:linear-gradient(160deg,#fdfbf7,#f4fbf6 55%,#fff5f8)}
+.msg.me{background:rgba(190,235,213,.42);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 0 #fff,0 4px 14px #7a5b3a0d}
+.msg.them{background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 0 #fff,0 4px 14px #7a5b3a0d}
+.partner-modal{position:fixed;inset:0;background:rgba(30,25,20,.35);display:grid;place-items:center;z-index:50;padding:20px}
+.partner-card{background:rgba(255,255,255,.9);border-radius:32px;padding:24px;text-align:center;max-width:340px;width:100%}
+.partner-card img{width:150px;height:150px;border-radius:50%;object-fit:cover}
 </style>
 </head>
 
@@ -179,7 +186,7 @@ nav button{font-size:10px} .chip{font-size:12px} .mem-cap b{font-size:16px}
 <section id="home" class="hide" style="flex:1;display:flex;flex-direction:column;min-height:0">
   <header>
     <div class="av" id="h-av"></div>
-    <div class="t"><b id="h-name">…</b><small id="h-sub"></small></div>
+    <div class="t"><b id="h-name">DUO</b><small id="h-sub">two hearts, one little world</small></div><button id="partner-view" class="chip">Partner</button>
   </header>
 
   <main>
@@ -302,8 +309,8 @@ nav button{font-size:10px} .chip{font-size:12px} .mem-cap b{font-size:16px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261218v"></script>
-<script src="app.js?v=20261218v"></script>
+<script src="config.js?v=20261218w"></script>
+<script src="app.js?v=20261218w"></script>
 
 </body>
 </html>
