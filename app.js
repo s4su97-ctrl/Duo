@@ -487,7 +487,7 @@ function aiBubble(who, text) {
 let aiBusy = false;
 function renderAIChips() {
   const box = $("ai-chips"); if (!box) return; box.innerHTML = "";
-  ["Enikku kurachu vishamam aanu", "Partner-inu oru nalla message ezhuthi thaa", "Innu entha cheyyam, oru idea thaa", "Veruthe samsarikkanam"].forEach((t) => {
+  ["Enikku avalodu/avanodu oru karyam parayanam, explain cheyyan pattunnilla", "Enikku kurachu vishamam aanu", "Njangal thammil oru cheriya issue und", "Partner-inu oru nalla message ezhuthi thaa"].forEach((t) => {
     const b = document.createElement("button"); b.className = "chip"; b.textContent = t;
     b.onclick = () => { if (aiBusy) return; aiBubble("me", t); askAI({ text: t }, false); };
     box.appendChild(b);
@@ -506,12 +506,20 @@ async function askAI(payload, spoken) {
   wait.textContent = data.reply;
   const note = (data.partner_message || "").trim();
   if (couple && note) {
-    // show exactly what the partner will get; the user's own words are never sent
-    const box = document.createElement("div"); box.className = "msg them";
-    box.textContent = "To " + (partner.name || "your partner") + ":\n" + note; box.style.whiteSpace = "pre-wrap";
-    const send = document.createElement("button"); send.className = "chip"; send.textContent = "Send this to partner";
-    send.onclick = async () => { send.disabled = true; if (await sendMsg({ kind: "text", body: "✦ DUO Assistant: " + note })) { send.textContent = "Sent"; toast("Sent"); } else send.disabled = false; };
-    wait.after(box); box.after(send); scrollBottom("ai-log");
+    const box = document.createElement("div"); box.className = "msg them"; box.style.maxWidth = "92%";
+    const title = document.createElement("b"); title.textContent = "Review before sending to " + (partner.name || "your partner");
+    const edit = document.createElement("textarea"); edit.className = "review"; edit.rows = 4; edit.value = note;
+    const actions = document.createElement("div"); actions.className = "review-actions";
+    const mk = (label, fn) => { const btn = document.createElement("button"); btn.className = "chip"; btn.textContent = label; btn.onclick = fn; actions.append(btn); return btn; };
+    const send = mk("Send to partner", async () => {
+      const finalNote = edit.value.trim(); if (!finalNote) return toast("Message empty aanu");
+      send.disabled = true;
+      if (await sendMsg({ kind: "text", body: finalNote })) { send.textContent = "Sent ✓"; edit.disabled = true; toast("Sent"); }
+      else send.disabled = false;
+    });
+    mk("Regenerate", async () => { box.remove(); actions.remove(); await askAI({ text: "Ithu partner-inu parayanam, nalla reethiyil veendum ezhuthi thaa: " + (data.transcript || payload.text || "") }, false); });
+    mk("Cancel", () => { box.remove(); actions.remove(); });
+    box.append(title, edit); wait.after(box); box.after(actions); scrollBottom("ai-log");
   }
   if (payload.audio_b64) { const last = [...$("ai-log").querySelectorAll(".msg.me")].pop(); if (last) last.textContent = data.transcript; }
   aiHistory.push({ role: "user", content: data.transcript }, { role: "assistant", content: data.reply });
@@ -543,6 +551,6 @@ function subscribeAll() {
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218e").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218f").catch(() => {});
 boot();
 })();

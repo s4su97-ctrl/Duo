@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#090c14">
+<meta name="theme-color" content="#f7f1e8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DUO">
@@ -74,31 +74,34 @@ nav button.on{color:var(--sage-d);font-weight:700}
 .tag{display:inline-block;margin:2px 4px 2px 0}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#242a24;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:9;max-width:90%}
 
-/* Midnight Gold */
-:root{--sage:#e3c383;--sage-d:#e3c383;--cream:#090c14;--ink:#f3efe6;--mute:#939bb0;--card:#121827;--line:#2a3247;--me:linear-gradient(135deg,#ecd29a,#b98f4a);color-scheme:dark}
+/* Pastel Premium */
+:root{--sage:#1f7a4d;--sage-d:#1f7a4d;--cream:#f7f1e8;--ink:#171717;--mute:#77716a;--card:#fff;--line:#eee5da;--me:#bfe8cf;color-scheme:light}
 html,body,button,input,textarea{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-button{color:var(--ink)}
-#app{background:radial-gradient(120% 60% at 50% 0,#1a2340,#090c14 70%)}
-.auth{background:transparent}.auth p,.auth h1{color:var(--ink)}
-header,nav,.composer,.sheet,.card,.msg.them,.field{background:var(--card);border-color:var(--line)}
-header .t b,.card h3{font-size:17px;font-weight:600}
-.card,.msg.them{box-shadow:0 10px 30px #0006}
-.av,.logo i,.btn,.round.pri,.chip.on,.msg.me{background:linear-gradient(135deg,#ecd29a,#b98f4a);color:#161005}
-.btn.ghost,.round,.chip,.moods button,.composer textarea,.sheet .field{background:var(--cream);border-color:var(--line);color:var(--ink)}
-.round.pri{color:#161005;border-color:#b98f4a}.chip.on{color:#161005}
-.round.rec{background:#c9503f;color:#fff}
-.moods button.on{background:#1d2436;border-color:var(--sage)}
-.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
-.moods .i{width:30px;height:30px;color:var(--sage)}.moods small{margin-top:6px}
-.big .i{width:56px;height:56px;color:var(--sage)}
-.toast{background:var(--ink);color:#090c14}
-.cycle-strip{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
-.cycle-strip span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--cream);border:1px solid var(--line);color:var(--mute)}
-.cycle-strip span.period{background:#c9503f;color:#fff;border-color:#c9503f;font-weight:700}
-.cycle-strip span.expected{border-color:#c9503f;color:#e8a09a;font-weight:700}
-.cycle-strip span.today{outline:2px solid var(--sage)}
-.care{background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
-.auth h1{letter-spacing:-.5px}
+body{background:#efe7dc}button{color:var(--ink)}
+#app{background:var(--cream);box-shadow:0 0 60px #0002}
+.auth{background:radial-gradient(circle at 15% 18%,#ffd6e7 0 90px,transparent 91px),radial-gradient(circle at 88% 12%,#cdeffd 0 110px,transparent 111px),radial-gradient(circle at 78% 42%,#fff0a8 0 80px,transparent 81px),linear-gradient(#fff8ef,#f7f1e8)}
+.logo{font-size:42px;letter-spacing:-2px}.logo i{background:#171717;color:#fff;border-radius:16px}
+.auth h1{font-size:40px;letter-spacing:-1.5px}.sheet{box-shadow:0 18px 45px #7a5b3a22;border:1px solid #fff}
+.btn{background:#171717;color:#fff;border-radius:999px;padding:16px}.btn.ghost{background:#fff;color:#171717}
+.field{background:#fbf7f1;border-radius:16px}.link{color:#171717}
+header{background:#fff8ef;border:0}.av{background:#ffd6e7;color:#171717}
+nav{margin:8px 14px calc(10px + env(safe-area-inset-bottom));border-radius:999px;background:#171717;border:0;padding:6px;box-shadow:0 14px 35px #0003}
+nav button{color:#bdbdbd;border-radius:999px;padding:8px 0}nav button.on{background:#fff;color:#171717}
+.composer{background:#fff8ef;border:0}.composer textarea{background:#fff;border-radius:999px;padding:13px 16px}
+.round{background:#fff}.round.pri{background:#1f9d63;color:#fff;border-color:#1f9d63}
+.msg{border-radius:22px;padding:12px 15px;box-shadow:0 4px 14px #7a5b3a12}.msg.me{background:var(--me)}.msg.them{background:#fff;border:0}
+.card{border:0;border-radius:28px;box-shadow:0 10px 28px #7a5b3a14;padding:20px}
+#v-mood .card:nth-child(1){background:#ffe3ee}#v-mood .card:nth-child(2){background:#e5e0ff}#v-mood .card:nth-child(3){background:#dff3e8}#v-mood .card:nth-child(4){background:#fff3c4}
+#v-me .card:nth-child(2){background:#dff3e8}#v-me .card:nth-child(3){background:#ffe3ee}#v-me .card:nth-child(4){background:#e5e0ff}
+.moods button{background:#ffffffaa;border-radius:20px}.moods button.on{background:#fff;border-color:#171717}
+.chip{background:#fff;border:0;box-shadow:0 4px 14px #7a5b3a14;padding:9px 14px}.chip.on{background:#171717;color:#fff}
+.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.moods .i{width:30px;height:30px}.big .i{width:56px;height:56px}
+.toast{background:#171717;color:#fff}.care{background:#ffffff99;border:0;border-radius:18px}
+.cycle-strip{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}.cycle-strip span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:#fff;color:var(--mute)}
+.cycle-strip span.period{background:#f2a7bb;color:#171717;font-weight:700}.cycle-strip span.expected{outline:2px solid #f2a7bb}.cycle-strip span.today{outline:2px solid #171717}
+.review{width:100%;border:0;border-radius:18px;padding:12px;background:#fff;resize:vertical;margin:8px 0}
+.review-actions{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
 </style>
 </head>
 
@@ -214,8 +217,8 @@ header .t b,.card h3{font-size:17px;font-weight:600}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261218e"></script>
-<script src="app.js?v=20261218e"></script>
+<script src="config.js?v=20261218f"></script>
+<script src="app.js?v=20261218f"></script>
 
 </body>
 </html>
