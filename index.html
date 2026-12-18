@@ -125,6 +125,18 @@ button:active{transform:scale(.97)}button{transition:transform .15s ease,backgro
 .mem-bar{display:flex;gap:8px;margin:12px 0}.mem-bar .chip{flex:1}
 .mem-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mem-grid img{width:100%;height:170px;object-fit:cover;border-radius:24px}
 .mem-empty{padding:42px 22px;text-align:center}.reaction{display:block;font-size:18px;margin-top:2px}.mem-empty h2{margin:8px 0}
+/* Premium lightweight chat */
+#chat{background:radial-gradient(circle at 15% 0,#ffe9f2 0,transparent 34%),radial-gradient(circle at 90% 12%,#e4f4e9 0,transparent 30%),#fff8ef;padding:16px 12px 20px}
+.msg{max-width:78%;width:fit-content;padding:10px 13px 7px;border-radius:20px;font-size:15.5px;line-height:1.42;box-shadow:0 2px 8px #7a5b3a12;margin:3px 0}
+.msg.me{background:linear-gradient(145deg,#cdeedd,#b7e4ca);border-bottom-right-radius:6px}
+.msg.them{background:#fff;border:1px solid #f0e6da;border-bottom-left-radius:6px}
+.msg small{font-size:10.5px;opacity:.62;margin-top:3px;text-align:right}
+.composer{background:rgba(255,248,239,.92);backdrop-filter:none;padding:8px 10px}
+.composer textarea{background:#fff;border:1px solid #eee1d2;box-shadow:0 3px 12px #7a5b3a10}
+nav{backdrop-filter:none;background:rgba(255,255,255,.96)}
+.btn,.chip,.round,.mem-cap{backdrop-filter:none}
+.mem-slide img{animation-duration:14s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 
@@ -273,8 +285,8 @@ button:active{transform:scale(.97)}button{transition:transform .15s ease,backgro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261218n"></script>
-<script src="app.js?v=20261218n"></script>
+<script src="config.js?v=20261218o"></script>
+<script src="app.js?v=20261218o"></script>
 
 </body>
 </html>
