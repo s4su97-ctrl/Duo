@@ -136,14 +136,14 @@ async function enterHome() {
   show("home");
   renderHeader(); renderProfile(); renderConnect(); renderAccount();
   buildMoodUI();
-  if (connected) { await loadChat(); await loadPartnerMood(); subscribeAll(); }
+  if (connected) { subscribeAll(); loadChat(); loadPartnerMood(); }
   else {
     $("chat").innerHTML = "";
     const w = document.createElement("div"); w.className = "wait";
     w.textContent = "Partner connect cheythittilla. Profile tab-il Partner connection-il poyi key share cheyyu allenkil partner-inte key enter cheyyu.";
     $("chat").append(w); renderPartnerMood(null);
   }
-  await loadAI();
+  loadAI();
   if (nativePush) enableNativePush().catch((e) => toast(e.message));
   else if (canPush && Notification.permission === "granted") enablePush().catch(() => {});
 }
@@ -551,6 +551,6 @@ function subscribeAll() {
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218f").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218g").catch(() => {});
 boot();
 })();
