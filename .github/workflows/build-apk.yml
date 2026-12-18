@@ -33,6 +33,7 @@ jobs:
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/push-notifications@7
           npx cap init DUO com.duo.app --web-dir www
+          echo '{"appId":"com.duo.app","appName":"DUO","webDir":"www","server":{"url":"https://s4su97-ctrl.github.io/Duo/","cleartext":false}}' > capacitor.config.json
           npx cap add android
           cp google-services.json android/app/google-services.json
           # camera, microphone and photo permissions for chat/voice/photos
