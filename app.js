@@ -136,7 +136,7 @@ async function enterHome() {
   show("home");
   renderHeader(); renderProfile(); renderConnect(); renderAccount();
   buildMoodUI();
-  if (connected) { subscribeAll(); loadChat(); loadPartnerMood(); loadMemories(); loadHomeExtras(); }
+  if (connected) { subscribeAll(); loadMemories(); setTimeout(()=>{loadChat();loadPartnerMood();loadHomeExtras();},350); }
   else {
     $("chat").innerHTML = "";
     const w = document.createElement("div"); w.className = "wait";
@@ -256,7 +256,7 @@ async function enableNativePush() {
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
-  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(160);
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(80);
   $("chat").innerHTML = "";
   const rows=(data||[]).reverse(), deleted=new Set(rows.filter(x=>x.kind==="delete").map(x=>x.body));
   window.__reactions={}; rows.filter(x=>x.kind==="reaction").forEach(x=>{try{const r=JSON.parse(x.body);window.__reactions[r.id]=r.emoji;}catch(e){}});
@@ -290,7 +290,7 @@ async function sync() {
     markSeen();
   } finally { syncing = false; }
 }
-setInterval(sync, 15000);
+setInterval(sync, 30000);
 document.addEventListener("visibilitychange", sync);
 async function signed(path) {
   if (urlCache[path]) return urlCache[path];
@@ -400,11 +400,11 @@ async function renderMemory() {
   cap.querySelector("small").textContent = [date, meta.place].filter(Boolean).join(" · ");
   box.append(cap);
   const grid = $("mem-grid"); grid.innerHTML = "";
-  for (const item of memories.slice(0, 12)) { const i = document.createElement("img"); i.src = await signed(item.media_path); grid.append(i); }
+  grid.dataset.ready="";
 }
 $("mem-prev").onclick = () => { if (memories.length) { memIndex = (memIndex - 1 + memories.length) % memories.length; renderMemory(); } };
 $("mem-next").onclick = () => { if (memories.length) { memIndex = (memIndex + 1) % memories.length; renderMemory(); } };
-$("mem-collage").onclick = () => $("mem-grid").classList.toggle("hide");
+$("mem-collage").onclick = async () => { const g=$("mem-grid"); g.classList.toggle("hide"); if(!g.dataset.ready){g.dataset.ready="1"; for(const item of memories.slice(0,12)){const i=document.createElement("img"); i.loading="lazy"; i.src=await signed(item.media_path); g.append(i);}} };
 $("mem-add").onclick = () => {
   if (!couple || !couple.user_b) return toast("Connect with your partner first (Profile tab)");
   $("mem-file").click();
