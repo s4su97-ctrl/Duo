@@ -182,7 +182,7 @@ function renderProfile() {
 document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
-  if (b.dataset.v === "chat") { scrollBottom("chat"); markSeen(); }
+  document.body.classList.toggle("chat-on",b.dataset.v==="chat"); if (b.dataset.v === "chat") { scrollBottom("chat"); markSeen(); }
   if (b.dataset.v === "ai") scrollBottom("ai-log");
   if (b.dataset.v === "mood") refreshMoodTab();
 }));
@@ -308,8 +308,8 @@ async function addMsg(m) {
   else if (m.kind === "voice") { const a = document.createElement("audio"); a.controls = true; a.src = await signed(m.media_path); d.append(a); }
   const t = document.createElement("small"); t.textContent = fmt(m.created_at) + (m.sender_id === user.id ? ticks(m) : ""); d.append(t);
   if(window.__reactions&&window.__reactions[m.id]){const r=document.createElement("span");r.className="reaction";r.textContent=window.__reactions[m.id];d.append(r);}
-  let press; const menu=async()=>{const choice=prompt("React: ❤️ 😂 😮 😢 🙏  or type delete"); if(!choice)return; if(choice.trim().toLowerCase()==="delete"){if(m.sender_id!==user.id)return toast("You can delete only your message"); if(!confirm("Delete for everyone?"))return; await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"delete",body:String(m.id)}); d.remove();}else{await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"reaction",body:JSON.stringify({id:m.id,emoji:choice.trim()})}); loadChat();}};
-  d.addEventListener("touchstart",()=>press=setTimeout(menu,550),{passive:true}); d.addEventListener("touchend",()=>clearTimeout(press)); d.addEventListener("dblclick",menu);
+  let press; const menu=()=>{document.querySelector(".react-bar")?.remove();const bar=document.createElement("div");bar.className="react-bar";["❤️","😂","😮","😢","🙏","🫂"].forEach(e=>{const btn=document.createElement("button");btn.textContent=e;btn.onclick=async()=>{bar.remove();await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"reaction",body:JSON.stringify({id:m.id,emoji:e})});loadChat();};bar.append(btn);});if(m.sender_id===user.id){const del=document.createElement("button");del.textContent="🗑";del.onclick=async()=>{bar.remove();if(!confirm("Delete for everyone?"))return;await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"delete",body:String(m.id)});d.remove();};bar.append(del);}document.body.append(bar);setTimeout(()=>bar.remove(),6000);};
+  d.addEventListener("touchstart",()=>press=setTimeout(menu,450),{passive:true}); d.addEventListener("touchend",()=>clearTimeout(press)); d.addEventListener("dblclick",menu);
 }
 async function sendMsg(row) {
   if (!couple || !couple.user_b) { toast("Connect with your partner first (Profile tab)"); return false; }
