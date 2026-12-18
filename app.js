@@ -134,7 +134,7 @@ async function enterHome() {
     partner = data || { id: pid, name: "" };
   } else partner = { id: null, name: "Partner" };
   show("home");
-  renderHeader(); renderProfile(); renderConnect();
+  renderHeader(); renderProfile(); renderConnect(); renderAccount();
   buildMoodUI();
   if (connected) { await loadChat(); await loadPartnerMood(); subscribeAll(); }
   else {
@@ -151,6 +151,30 @@ function renderHeader() {
   setAvatar($("h-av"), partner);
   $("h-name").textContent = partner.name || "Partner";
   $("h-sub").textContent = (couple && couple.user_b) ? "DUO · connected" : "DUO · partner not connected yet";
+}
+
+function renderAccount() {
+  const box = $("account-body"); if (!box) return; box.innerHTML = "";
+  const p = document.createElement("p"); p.style.color = "var(--mute)";
+  if (user && user.email) {
+    p.textContent = "Logged in as " + user.email + ". Ee email vechu vere phone-ilum login cheythaal ninte data kittum.";
+    box.append(p); return;
+  }
+  p.textContent = "Ippol ee device-ile pazhaya account aanu. Email-um password-um set cheythaal same data email login-ilekku maarum, onnum nashtapedilla.";
+  box.append(p);
+  const email = document.createElement("input"); email.className = "field"; email.type = "email"; email.placeholder = "Email"; email.autocomplete = "email";
+  const pass = document.createElement("input"); pass.className = "field"; pass.type = "password"; pass.placeholder = "Password (6+ characters)"; pass.autocomplete = "new-password";
+  const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = "Save email login";
+  btn.onclick = async () => {
+    if (!email.value.trim() || pass.value.length < 6) return toast("Email-um 6+ password-um venam");
+    btn.disabled = true;
+    const { data, error } = await sb.auth.updateUser({ email: email.value.trim(), password: pass.value });
+    btn.disabled = false;
+    if (error) return toast(error.message);
+    user = data.user; renderAccount(); renderProfile();
+    toast(user.email ? "Email login ready ✓" : "Email verify cheyyu, inbox nokku");
+  };
+  box.append(email, pass, btn);
 }
 function renderProfile() {
   setAvatar($("p-av"), me); $("p-name").value = me.name || ""; $("p-email").textContent = user.email;
@@ -519,6 +543,6 @@ function subscribeAll() {
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218c").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218d").catch(() => {});
 boot();
 })();
