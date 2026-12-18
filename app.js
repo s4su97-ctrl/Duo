@@ -144,7 +144,7 @@ async function enterHome() {
     $("chat").append(w); renderPartnerMood(null);
   }
   loadAI();
-  if (nativePush) enableNativePush().catch((e) => toast(e.message));
+  /* native push only after user taps notifications, avoids APK crash on some phones */
   else if (canPush && Notification.permission === "granted") enablePush().catch(() => {});
 }
 function renderHeader() {
