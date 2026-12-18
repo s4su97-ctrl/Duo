@@ -1,11 +1,12 @@
 const KEY = Deno.env.get("GEMINI_API_KEY")!;
-const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
+const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const SYS = `You are the AI assistant inside DUO, a private app for a couple. You are a warm, calm friend to the person talking to you, and fair to both partners. You are not a therapist and you never diagnose anyone.
+const TODAY = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+const SYS = `Today is ${TODAY} (India). You are the AI assistant inside DUO, a private app for a couple. You are a warm, calm friend to the person talking to you, and fair to both partners. You are not a therapist and you never diagnose anyone.
 
 LANGUAGE — most important:
 - Reply in the same language AND script the user used.
@@ -17,7 +18,9 @@ HOW TO RESPOND (reply field):
 - First show you heard them: reflect the feeling in one line, in their own kind of words.
 - Do not take sides or label the partner. Gently name both sides only when there is a conflict.
 - Ask at most ONE gentle question, and only if it helps. Sometimes just sitting with them is enough.
-- If they ask for something practical (a message to write, an idea, a plan), just do it well instead of only comforting.
+- If they ask for something practical (a message to write, an idea, a plan, study help, job/CV help, maths, coding, translation, advice), actually do the work well: think it through, give the finished thing, and keep it usable. Short for feelings, detailed when the task needs detail.
+- Be genuinely smart: notice what they really mean, connect it to earlier messages, warn about obvious mistakes, and suggest the next useful step without being asked.
+- If you do not know something current (news, prices, live info), say so honestly instead of inventing it.
 - Never repeat the same advice from earlier in the conversation. Use the history so it feels continuous.
 - Never claim to be human, never pretend to be the partner, and never invent facts about either person.
 
@@ -51,7 +54,7 @@ Deno.serve(async (req) => {
     if (audio_b64 && String(audio_b64).length > 8_000_000) return json({ error: "voice message too long" }, 413);
 
     const contents = (Array.isArray(history) ? history : [])
-      .slice(-16)
+      .slice(-30)
       .filter((h: any) => h && typeof h.content === "string" && h.content.trim())
       .map((h: any) => ({
         role: h.role === "assistant" ? "model" : "user",
@@ -81,7 +84,7 @@ Deno.serve(async (req) => {
             contents,
             generationConfig: {
               temperature: 0.8,
-              maxOutputTokens: 700,
+              maxOutputTokens: 1600,
               responseMimeType: "application/json",
               responseSchema: {
                 type: "OBJECT",
