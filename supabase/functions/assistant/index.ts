@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
     const raw = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "{}";
     let out: any = {};
     try { out = JSON.parse(raw); } catch { out = { reply: raw }; }
-    const reply = String(out.reply ?? "").trim() || "Hmm, enikku ippol reply tharaan pattiyilla. Onnu koodi parayamo?";
+    const reply = String(out.reply ?? "").trim() || "Hmm, I could not reply just now. Could you say that once more?";
     return json({
       transcript: cleanText || String(out.transcript ?? "").trim(),
       reply,

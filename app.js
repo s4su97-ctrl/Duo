@@ -95,17 +95,17 @@ function renderConnect() {
   const btn = (label, fn, ghost) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.style.marginBottom = "8px"; b.textContent = label; b.onclick = fn; box.append(b); return b; };
   if (couple && couple.user_b) { p("Connected with " + (partner.name || "your partner") + " ✓"); return; }
   if (couple && couple.invite_key) {
-    p("Share this key with your partner. Avarkku Profile > Partner connection-il ee key enter cheyyam.");
+    p("Share this key with your partner. They can enter it under Profile > Partner connection.");
     const k = document.createElement("div"); k.className = "keybox"; k.textContent = couple.invite_key; box.append(k);
     btn("Share key", async () => {
       const text = "Join me on DUO: https://s4su97-ctrl.github.io/Duo/  Our key: " + couple.invite_key;
       if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} }
       else { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) {} }
     });
-    p("Waiting for your partner… connect aayal app thaniye update aavum.");
+    p("Waiting for your partner… the app will update automatically once connected.");
     return;
   }
-  p("Partner-ine connect cheyyan oru key undakki share cheyyu, allenkil partner thanna key enter cheyyu.");
+  p("Create a key and share it to connect with your partner, or enter the key your partner gave you.");
   btn("Create my key", async () => {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let key = ""; const a = new Uint8Array(8); crypto.getRandomValues(a);
@@ -114,11 +114,11 @@ function renderConnect() {
     if (error) return toast(error.message);
     couple = data; renderConnect(); loadCouple();
   });
-  const input = document.createElement("input"); input.className = "field"; input.placeholder = "Partner-inte key enter cheyyu"; input.maxLength = 8;
+  const input = document.createElement("input"); input.className = "field"; input.placeholder = "Enter your partner’s key"; input.maxLength = 8;
   input.style.cssText = "text-transform:uppercase;text-align:center;letter-spacing:4px"; box.append(input);
   btn("Connect with this key", async () => {
     const k = input.value.trim().toUpperCase();
-    if (k.length < 6) return toast("Key enter cheyyu");
+    if (k.length < 6) return toast("Enter the key");
     const { error } = await sb.rpc("redeem_key", { k });
     if (error) return toast(error.message.includes("invalid") ? "Wrong or already used key" : error.message);
     toast("Connected ✓"); loadCouple();
@@ -140,7 +140,7 @@ async function enterHome() {
   else {
     $("chat").innerHTML = "";
     const w = document.createElement("div"); w.className = "wait";
-    w.textContent = "Partner connect cheythittilla. Profile tab-il Partner connection-il poyi key share cheyyu allenkil partner-inte key enter cheyyu.";
+    w.textContent = "Your partner is not connected yet. Go to Profile > Partner connection to share your key or enter your partner’s key.";
     $("chat").append(w); renderPartnerMood(null);
   }
   loadAI();
@@ -157,22 +157,22 @@ function renderAccount() {
   const box = $("account-body"); if (!box) return; box.innerHTML = "";
   const p = document.createElement("p"); p.style.color = "var(--mute)";
   if (user && user.email) {
-    p.textContent = "Logged in as " + user.email + ". Ee email vechu vere phone-ilum login cheythaal ninte data kittum.";
+    p.textContent = "Logged in as " + user.email + ". Sign in with this email on another phone to get your data.";
     box.append(p); return;
   }
-  p.textContent = "Ippol ee device-ile pazhaya account aanu. Email-um password-um set cheythaal same data email login-ilekku maarum, onnum nashtapedilla.";
+  p.textContent = "This is your old account on this device. Set an email and password to move the same data to email login. Nothing will be lost.";
   box.append(p);
   const email = document.createElement("input"); email.className = "field"; email.type = "email"; email.placeholder = "Email"; email.autocomplete = "email";
   const pass = document.createElement("input"); pass.className = "field"; pass.type = "password"; pass.placeholder = "Password (6+ characters)"; pass.autocomplete = "new-password";
   const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = "Save email login";
   btn.onclick = async () => {
-    if (!email.value.trim() || pass.value.length < 6) return toast("Email-um 6+ password-um venam");
+    if (!email.value.trim() || pass.value.length < 6) return toast("Email and a password of 6+ characters are needed");
     btn.disabled = true;
     const { data, error } = await sb.auth.updateUser({ email: email.value.trim(), password: pass.value });
     btn.disabled = false;
     if (error) return toast(error.message);
     user = data.user; renderAccount(); renderProfile();
-    toast(user.email ? "Email login ready ✓" : "Email verify cheyyu, inbox nokku");
+    toast(user.email ? "Email login ready ✓" : "Verify your email, check your inbox");
   };
   box.append(email, pass, btn);
 }
@@ -306,7 +306,7 @@ async function addMsg(m) {
   const t = document.createElement("small"); t.textContent = fmt(m.created_at) + (m.sender_id === user.id ? ticks(m) : ""); d.append(t);
 }
 async function sendMsg(row) {
-  if (!couple || !couple.user_b) { toast("Aadyam partner-ine connect cheyyu (Profile tab)"); return false; }
+  if (!couple || !couple.user_b) { toast("Connect with your partner first (Profile tab)"); return false; }
   const { data, error } = await sb.from("messages").insert({ couple_id: couple.id, sender_id: user.id, receiver_id: partner.id, ...row }).select().single();
   if (error) { toast(error.message); return false; }
   await addMsg(data); scrollBottom("chat");
@@ -379,7 +379,7 @@ function buildMoodUI() {
   });
 }
 $("mood-save").onclick = async () => {
-  if (!couple || !couple.user_b) return toast("Aadyam partner-ine connect cheyyu (Profile tab)");
+  if (!couple || !couple.user_b) return toast("Connect with your partner first (Profile tab)");
   if (!selMood) return toast("Pick a mood");
   const { error } = await sb.from("moods").insert({ couple_id: couple.id, user_id: user.id, mood: selMood, note: $("mood-note").value.trim(), tags: [...selTags] });
   if (error) return toast(error.message);
@@ -397,7 +397,7 @@ function renderPartnerMood(m) {
   const l = document.createElement("div"); l.style.textAlign = "center"; l.style.fontWeight = "700"; l.textContent = moodName(m.mood); box.append(l);
   (m.tags || []).forEach((t) => { const c = document.createElement("span"); c.className = "chip on tag"; c.textContent = t; box.append(c); });
   if (m.note) { const n = document.createElement("p"); n.textContent = m.note; box.append(n); }
-  const careMap = { Sad: "Kurachu neram koode irunnu kelkku. Fix cheyyan nokkanda, koode undennu thonniyal mathi.", Angry: "Ippol argue cheyyanda. Kurachu kazhinju calm aayi samsarikku.", Stressed: "Oru chai / vellam koduthu, innathe load kurakkan enthu cheyyam ennu chodikku.", Tired: "Rest edukkan vidu. Cheriya karyangal nee ettedukku.", Unwell: "Vellam, food, medicine undo ennu nokku. Doctor venamo ennu chodikku.", Loved: "Ithu thanne aanu best moment. Oru cheriya reply / hug marakkanda.", Happy: "Santhosham share cheyyu, innu entha special ennu chodikku.", Okay: "Normal day aanu. Oru cheriya check-in mathi." };
+  const careMap = { Sad: "Sit with them and listen for a while. Do not try to fix it, just let them feel you are there.", Angry: "Do not argue right now. Talk calmly after some time.", Stressed: "Give them tea or water, and ask what you can do to lighten today’s load.", Tired: "Let them rest. Take care of the small things yourself.", Unwell: "Check water, food and medicine. Ask if they need a doctor.", Loved: "This is the best moment. Do not forget a small reply or a hug.", Happy: "Share the happiness, ask what is special today.", Okay: "A normal day. A small check-in is enough." };
   const care = document.createElement("div"); care.className = "care";
   care.textContent = "💛 " + (careMap[moodName(m.mood)] || "Koode undennu ariyikku.");
   box.append(care);
@@ -462,7 +462,7 @@ async function loadMoodHistory() {
 async function refreshMoodTab() {
   if (!couple || !couple.user_b) {
     renderPartnerMood(null);
-    const c = card("period-card"); c.append(el("h3", "Period tracker"), el("p", "Partner connect cheythal dates save cheyyam. Profile tab-il connect cheyyu."));
+    const c = card("period-card"); c.append(el("h3", "Period tracker"), el("p", "Connect with your partner to save dates. Connect in the Profile tab."));
     const h = card("mood-history"); h.append(el("h3", "Feelings history"), el("p", "Partner connect cheythal feelings ivide kaanam."));
     return;
   }
@@ -475,7 +475,7 @@ async function loadAI() {
   const { data } = await sb.from("assistant_messages").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
   aiHistory = (data || []).reverse().map((r) => ({ role: r.role, content: r.content }));
   $("ai-log").innerHTML = "";
-  if (!aiHistory.length) aiBubble("them", "Hi daa, entha manassil? Parayu, njan kelkkam.");
+  if (!aiHistory.length) aiBubble("them", "Hi, what is on your mind? Tell me, I am listening.");
   renderAIChips();
   aiHistory.forEach((h) => aiBubble(h.role === "user" ? "me" : "them", h.content));
   scrollBottom("ai-log");
@@ -487,7 +487,7 @@ function aiBubble(who, text) {
 let aiBusy = false;
 function renderAIChips() {
   const box = $("ai-chips"); if (!box) return; box.innerHTML = "";
-  ["Enikku avalodu/avanodu oru karyam parayanam, explain cheyyan pattunnilla", "Enikku kurachu vishamam aanu", "Njangal thammil oru cheriya issue und", "Partner-inu oru nalla message ezhuthi thaa"].forEach((t) => {
+  ["I want to tell my partner something, but I cannot explain it well", "I am feeling a little sad", "We have a small issue between us", "Write a good message for my partner"].forEach((t) => {
     const b = document.createElement("button"); b.className = "chip"; b.textContent = t;
     b.onclick = () => { if (aiBusy) return; aiBubble("me", t); askAI({ text: t }, false); };
     box.appendChild(b);
@@ -501,7 +501,7 @@ async function askAI(payload, spoken) {
   if (error || !data || data.error) {
     let why = (data && data.error) || (error && error.message) || "error";
     try { const j = await error.context.json(); why = `${error.context.status}: ${j.error || j.message || why}`; } catch (e) {}
-    wait.textContent = "Sorry daa, ippol reply tharaan pattiyilla. Onnu koodi try cheyyamo?"; aiBusy = false; if (sendBtn) sendBtn.disabled = false; return;
+    wait.textContent = "Sorry, I could not reply just now. Please try once more."; aiBusy = false; if (sendBtn) sendBtn.disabled = false; return;
   }
   wait.textContent = data.reply;
   const note = (data.partner_message || "").trim();
@@ -512,12 +512,12 @@ async function askAI(payload, spoken) {
     const actions = document.createElement("div"); actions.className = "review-actions";
     const mk = (label, fn) => { const btn = document.createElement("button"); btn.className = "chip"; btn.textContent = label; btn.onclick = fn; actions.append(btn); return btn; };
     const send = mk("Send to partner", async () => {
-      const finalNote = edit.value.trim(); if (!finalNote) return toast("Message empty aanu");
+      const finalNote = edit.value.trim(); if (!finalNote) return toast("The message is empty");
       send.disabled = true;
       if (await sendMsg({ kind: "text", body: finalNote })) { send.textContent = "Sent ✓"; edit.disabled = true; toast("Sent"); }
       else send.disabled = false;
     });
-    mk("Regenerate", async () => { box.remove(); actions.remove(); await askAI({ text: "Ithu partner-inu parayanam, nalla reethiyil veendum ezhuthi thaa: " + (data.transcript || payload.text || "") }, false); });
+    mk("Regenerate", async () => { box.remove(); actions.remove(); await askAI({ text: "I want to tell my partner this. Please write it again in a better way: " + (data.transcript || payload.text || "") }, false); });
     mk("Cancel", () => { box.remove(); actions.remove(); });
     box.append(title, edit); wait.after(box); box.after(actions); scrollBottom("ai-log");
   }
@@ -551,6 +551,6 @@ function subscribeAll() {
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218g").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218h").catch(() => {});
 boot();
 })();
