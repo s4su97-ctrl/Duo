@@ -256,9 +256,11 @@ async function enableNativePush() {
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
-  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).not("kind","in","(memory,daily,note,countdown)").order("created_at", { ascending: false }).limit(100);
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(160);
   $("chat").innerHTML = "";
-  for (const m of (data || []).reverse()) await addMsg(m);
+  const rows=(data||[]).reverse(), deleted=new Set(rows.filter(x=>x.kind==="delete").map(x=>x.body));
+  window.__reactions={}; rows.filter(x=>x.kind==="reaction").forEach(x=>{try{const r=JSON.parse(x.body);window.__reactions[r.id]=r.emoji;}catch(e){}});
+  for (const m of rows) if(!["memory","daily","note","countdown","reaction","delete"].includes(m.kind)&&!deleted.has(String(m.id))) await addMsg(m);
   scrollBottom("chat");
   markSeen();
 }
@@ -278,7 +280,7 @@ async function sync() {
   if (!couple || !couple.user_b || document.hidden || syncing) return;
   syncing = true;
   try {
-    const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).not("kind","in","(memory,daily,note,countdown)").order("created_at", { ascending: false }).limit(30);
+    const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).not("kind","in","(memory,daily,note,countdown,reaction,delete)").order("created_at", { ascending: false }).limit(30);
     let fresh = false;
     for (const m of (data || []).reverse()) {
       if (document.querySelector(`[data-id="${m.id}"]`)) setStatus(m);
@@ -304,6 +306,9 @@ async function addMsg(m) {
   else if (m.kind === "photo") { const i = document.createElement("img"); i.src = await signed(m.media_path); d.append(i); }
   else if (m.kind === "voice") { const a = document.createElement("audio"); a.controls = true; a.src = await signed(m.media_path); d.append(a); }
   const t = document.createElement("small"); t.textContent = fmt(m.created_at) + (m.sender_id === user.id ? ticks(m) : ""); d.append(t);
+  if(window.__reactions&&window.__reactions[m.id]){const r=document.createElement("span");r.className="reaction";r.textContent=window.__reactions[m.id];d.append(r);}
+  let press; const menu=async()=>{const choice=prompt("React: ❤️ 😂 😮 😢 🙏  or type delete"); if(!choice)return; if(choice.trim().toLowerCase()==="delete"){if(m.sender_id!==user.id)return toast("You can delete only your message"); if(!confirm("Delete for everyone?"))return; await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"delete",body:String(m.id)}); d.remove();}else{await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"reaction",body:JSON.stringify({id:m.id,emoji:choice.trim()})}); loadChat();}};
+  d.addEventListener("touchstart",()=>press=setTimeout(menu,550),{passive:true}); d.addEventListener("touchend",()=>clearTimeout(press)); d.addEventListener("dblclick",menu);
 }
 async function sendMsg(row) {
   if (!couple || !couple.user_b) { toast("Connect with your partner first (Profile tab)"); return false; }
