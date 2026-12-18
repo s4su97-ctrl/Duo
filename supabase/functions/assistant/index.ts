@@ -1,5 +1,5 @@
 const KEY = Deno.env.get("GEMINI_API_KEY")!;
-const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
+const MODEL = "gemini-3.8-flash";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
