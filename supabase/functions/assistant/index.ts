@@ -1,0 +1,118 @@
+const KEY = Deno.env.get("GEMINI_API_KEY")!;
+const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const SYS = `You are the AI assistant inside DUO, a private app for a couple. You are a warm, calm friend to the person talking to you, and fair to both partners. You are not a therapist and you never diagnose anyone.
+
+LANGUAGE — most important:
+- Reply in the same language AND script the user used.
+- If they write Manglish (Malayalam in Roman letters, e.g. "enikku vishamam aanu"), reply in natural Manglish, the way a close Malayali friend texts. Never switch to Malayalam script or formal English.
+- If they write Malayalam script, reply in Malayalam script. If English, reply in simple warm English.
+- Keep it short and human: usually 2-5 short sentences. No headings, no bullet lists unless they ask, no formal or textbook tone. An occasional emoji is fine, never in every line.
+
+HOW TO RESPOND (reply field):
+- First show you heard them: reflect the feeling in one line, in their own kind of words.
+- Do not take sides or label the partner. Gently name both sides only when there is a conflict.
+- Ask at most ONE gentle question, and only if it helps. Sometimes just sitting with them is enough.
+- If they ask for something practical (a message to write, an idea, a plan), just do it well instead of only comforting.
+- Never repeat the same advice from earlier in the conversation. Use the history so it feels continuous.
+- Never claim to be human, never pretend to be the partner, and never invent facts about either person.
+
+PARTNER MESSAGE (partner_message field):
+- Only fill this when the user is sharing a feeling about the relationship, is upset with the partner, or asks you to tell/convey something to the partner.
+- For casual chat, general questions, jokes, or practical help, leave it empty ("").
+- When filled: 2-4 gentle sentences written by you directly to the partner. Refer to the user in third person. Say what they seem to feel and need, respect the partner's side, and suggest one small doable thing (e.g. sit together for 10 minutes and talk). Never copy the user's words, never include blame, insults, sarcasm, or names the user called the partner.
+- Write it in the same language/script the user used.
+
+TRANSCRIPT (transcript field):
+- For voice messages: transcribe exactly what was said, in the language/script it was spoken (Manglish speech stays Manglish in Roman letters unless clearly Malayalam script is expected; keep it natural).
+- For typed messages: return the user's text unchanged.
+
+SAFETY:
+- If someone may be in danger or thinking of harming themselves, gently urge them in reply to contact a trusted person or Tele-MANAS 14416 right away, and leave partner_message empty.
+- If there is abuse or fear, believe the user, do not suggest "both sides" compromise, and encourage reaching a trusted person or local support.`;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const json = (o: unknown, s = 200) =>
+    new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+  try {
+    const who = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
+      headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: req.headers.get("authorization") ?? "" },
+    });
+    if (!who.ok) return json({ error: "please sign in again" }, 401);
+
+    const { text, audio_b64, mime, history } = await req.json();
+    const cleanText = String(text ?? "").trim().slice(0, 4000);
+    if (!cleanText && !audio_b64) return json({ error: "empty message" }, 400);
+    if (audio_b64 && String(audio_b64).length > 8_000_000) return json({ error: "voice message too long" }, 413);
+
+    const contents = (Array.isArray(history) ? history : [])
+      .slice(-16)
+      .filter((h: any) => h && typeof h.content === "string" && h.content.trim())
+      .map((h: any) => ({
+        role: h.role === "assistant" ? "model" : "user",
+        parts: [{ text: String(h.content).slice(0, 2000) }],
+      }));
+
+    const parts = audio_b64
+      ? [
+          { inline_data: { mime_type: String(mime || "audio/webm").split(";")[0], data: audio_b64 } },
+          { text: "Transcribe this voice message exactly in the language spoken, then respond to it following your instructions." },
+        ]
+      : [{ text: cleanText }];
+    contents.push({ role: "user", parts });
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45_000);
+    let r: Response;
+    try {
+      r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+        {
+          method: "POST",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYS }] },
+            contents,
+            generationConfig: {
+              temperature: 0.8,
+              maxOutputTokens: 700,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  transcript: { type: "STRING" },
+                  reply: { type: "STRING" },
+                  partner_message: { type: "STRING" },
+                },
+                required: ["transcript", "reply", "partner_message"],
+              },
+            },
+          }),
+        },
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return json({ error: j?.error?.message ?? "assistant is busy, try again" }, 502);
+    const raw = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "{}";
+    let out: any = {};
+    try { out = JSON.parse(raw); } catch { out = { reply: raw }; }
+    const reply = String(out.reply ?? "").trim() || "Hmm, enikku ippol reply tharaan pattiyilla. Onnu koodi parayamo?";
+    return json({
+      transcript: cleanText || String(out.transcript ?? "").trim(),
+      reply,
+      partner_message: String(out.partner_message ?? "").trim(),
+    });
+  } catch (e) {
+    const msg = e instanceof Error && e.name === "AbortError" ? "assistant took too long, try again" : "something went wrong, try again";
+    return json({ error: msg }, 500);
+  }
+});

@@ -438,7 +438,8 @@ async function loadAI() {
   const { data } = await sb.from("assistant_messages").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
   aiHistory = (data || []).reverse().map((r) => ({ role: r.role, content: r.content }));
   $("ai-log").innerHTML = "";
-  if (!aiHistory.length) aiBubble("them", "Hi What's on your mind? Type, or tap the mic and talk.");
+  if (!aiHistory.length) aiBubble("them", "Hi daa, entha manassil? Parayu, njan kelkkam.");
+  renderAIChips();
   aiHistory.forEach((h) => aiBubble(h.role === "user" ? "me" : "them", h.content));
   scrollBottom("ai-log");
 }
@@ -446,13 +447,24 @@ function aiBubble(who, text) {
   const d = document.createElement("div"); d.className = "msg " + who; d.textContent = text;
   $("ai-log").appendChild(d); scrollBottom("ai-log"); return d;
 }
+let aiBusy = false;
+function renderAIChips() {
+  const box = $("ai-chips"); if (!box) return; box.innerHTML = "";
+  ["Enikku kurachu vishamam aanu", "Partner-inu oru nalla message ezhuthi thaa", "Innu entha cheyyam, oru idea thaa", "Veruthe samsarikkanam"].forEach((t) => {
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = t;
+    b.onclick = () => { if (aiBusy) return; aiBubble("me", t); askAI({ text: t }, false); };
+    box.appendChild(b);
+  });
+}
 async function askAI(payload, spoken) {
+  if (aiBusy) return; aiBusy = true;
+  const sendBtn = $("ai-send"); if (sendBtn) sendBtn.disabled = true;
   const wait = aiBubble("them", "…");
   const { data, error } = await sb.functions.invoke("assistant", { body: { ...payload, history: aiHistory } });
   if (error || !data || data.error) {
     let why = (data && data.error) || (error && error.message) || "error";
     try { const j = await error.context.json(); why = `${error.context.status}: ${j.error || j.message || why}`; } catch (e) {}
-    wait.textContent = "Sorry, I can't reply right now. (" + why + ")"; return;
+    wait.textContent = "Sorry daa, ippol reply tharaan pattiyilla. Onnu koodi try cheyyamo?"; aiBusy = false; if (sendBtn) sendBtn.disabled = false; return;
   }
   wait.textContent = data.reply;
   const note = (data.partner_message || "").trim();
@@ -468,6 +480,7 @@ async function askAI(payload, spoken) {
   aiHistory.push({ role: "user", content: data.transcript }, { role: "assistant", content: data.reply });
   await sb.from("assistant_messages").insert([{ user_id: user.id, role: "user", content: data.transcript }, { user_id: user.id, role: "assistant", content: data.reply }]);
   if (spoken && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(data.reply); u.lang = /[\u0D00-\u0D7F]/.test(data.reply) ? "ml-IN" : "en-IN"; speechSynthesis.speak(u); }
+  aiBusy = false; if (sendBtn) sendBtn.disabled = false;
 }
 $("ai-send").onclick = async () => {
   const text = $("ai-text").value.trim(); if (!text) return;
