@@ -145,7 +145,7 @@ async function enterHome() {
   }
   loadAI();
   /* native push only after user taps notifications, avoids APK crash on some phones */
-  else if (canPush && Notification.permission === "granted") enablePush().catch(() => {});
+  if (!nativePush && canPush && Notification.permission === "granted") enablePush().catch(() => {});
 }
 function renderHeader() {
   setAvatar($("h-av"), partner);
