@@ -136,7 +136,7 @@ async function enterHome() {
   show("home");
   renderHeader(); renderProfile(); renderConnect(); renderAccount();
   buildMoodUI();
-  if (connected) { subscribeAll(); loadChat(); loadPartnerMood(); }
+  if (connected) { subscribeAll(); loadChat(); loadPartnerMood(); loadMemories(); }
   else {
     $("chat").innerHTML = "";
     const w = document.createElement("div"); w.className = "wait";
@@ -256,7 +256,7 @@ async function enableNativePush() {
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
-  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(100);
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).neq("kind", "memory").order("created_at", { ascending: false }).limit(100);
   $("chat").innerHTML = "";
   for (const m of (data || []).reverse()) await addMsg(m);
   scrollBottom("chat");
@@ -278,7 +278,7 @@ async function sync() {
   if (!couple || !couple.user_b || document.hidden || syncing) return;
   syncing = true;
   try {
-    const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(30);
+    const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).neq("kind", "memory").order("created_at", { ascending: false }).limit(30);
     let fresh = false;
     for (const m of (data || []).reverse()) {
       if (document.querySelector(`[data-id="${m.id}"]`)) setStatus(m);
@@ -363,6 +363,53 @@ $("c-mic").onclick = async () => {
   await sendMsg({ kind: "voice", media_path: path });
 };
 
+
+/* ---------- MEMORIES ---------- */
+let memories = [], memIndex = 0;
+async function loadMemories() {
+  if (!couple || !couple.user_b) return renderMemory();
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).eq("kind", "memory").order("created_at", { ascending: false }).limit(60);
+  memories = data || []; memIndex = 0; renderMemory();
+}
+async function renderMemory() {
+  const box = $("mem-slide"); if (!box) return; box.innerHTML = "";
+  if (!memories.length) {
+    box.innerHTML = '<div class="mem-empty"><div class="big">♡</div><h2>Your memories</h2><p>Add your first photo below. It will appear here as a slide, just for the two of you.</p></div>';
+    $("mem-grid").innerHTML = ""; return;
+  }
+  const m = memories[memIndex % memories.length];
+  let meta = {}; try { meta = JSON.parse(m.body || "{}"); } catch (e) {}
+  const img = document.createElement("img"); img.src = await signed(m.media_path); box.append(img);
+  const cap = document.createElement("div"); cap.className = "mem-cap";
+  const date = meta.date ? new Date(meta.date + "T00:00:00").toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) : "";
+  cap.innerHTML = "<b></b><small></small>";
+  cap.querySelector("b").textContent = meta.caption || "A memory together";
+  cap.querySelector("small").textContent = [date, meta.place].filter(Boolean).join(" · ");
+  box.append(cap);
+  const grid = $("mem-grid"); grid.innerHTML = "";
+  for (const item of memories.slice(0, 12)) { const i = document.createElement("img"); i.src = await signed(item.media_path); grid.append(i); }
+}
+$("mem-prev").onclick = () => { if (memories.length) { memIndex = (memIndex - 1 + memories.length) % memories.length; renderMemory(); } };
+$("mem-next").onclick = () => { if (memories.length) { memIndex = (memIndex + 1) % memories.length; renderMemory(); } };
+$("mem-collage").onclick = () => $("mem-grid").classList.toggle("hide");
+$("mem-add").onclick = () => {
+  if (!couple || !couple.user_b) return toast("Connect with your partner first (Profile tab)");
+  $("mem-file").click();
+};
+$("mem-file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const blob = await shrink(f, 1280);
+    const path = `${couple.id}/memory-${rid()}.jpg`;
+    const up = await sb.storage.from("media").upload(path, blob, { contentType: "image/jpeg" });
+    if (up.error) return toast(up.error.message);
+    const meta = { caption: $("mem-caption").value.trim(), date: $("mem-date").value, place: $("mem-place").value.trim() };
+    const { error } = await sb.from("messages").insert({ couple_id: couple.id, sender_id: user.id, receiver_id: partner.id, kind: "memory", body: JSON.stringify(meta), media_path: path });
+    if (error) return toast(error.message);
+    $("mem-caption").value = ""; $("mem-place").value = "";
+    toast("Memory added"); loadMemories();
+  } catch (err) { toast("Could not add memory"); }
+};
 /* ---------- MOOD ---------- */
 function buildMoodUI() {
   const g = $("mood-grid"); g.innerHTML = "";
@@ -551,6 +598,6 @@ function subscribeAll() {
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218i").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218j").catch(() => {});
 boot();
 })();
