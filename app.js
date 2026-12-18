@@ -635,3 +635,5 @@ function subscribeAll() {
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218j").catch(() => {});
 boot();
 })();
+
+$("fb-send").onclick=()=>{const text=$("fb-text").value.trim(); if(!text)return toast("Write feedback first"); const subject=encodeURIComponent("DUO feedback: "+$("fb-type").value+" ("+$("fb-rating").value+"/5)"); const body=encodeURIComponent(text+"\n\nFrom: "+(user&&user.email||"DUO user")); location.href="mailto:shameemkarattuchali@gmail.com?subject="+subject+"&body="+body;};

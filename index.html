@@ -243,6 +243,13 @@ button:active{transform:scale(.97)}button{transition:transform .15s ease,backgro
           <div id="connect-body"></div>
         </div>
         <div class="card">
+          <h3>Send feedback</h3>
+          <select id="fb-type" class="field"><option>Bug</option><option>Suggestion</option><option>Love it</option><option>Other</option></select>
+          <select id="fb-rating" class="field"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select>
+          <textarea id="fb-text" class="field" rows="3" placeholder="What happened? What should improve?"></textarea>
+          <button id="fb-send" class="btn">Send feedback</button>
+        </div>
+        <div class="card">
           <h3>Account</h3>
           <div id="p-email" style="color:var(--mute);margin-bottom:10px"></div>
           <button id="p-notify" class="btn">Turn on notifications</button>
@@ -266,8 +273,8 @@ button:active{transform:scale(.97)}button{transition:transform .15s ease,backgro
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261218l"></script>
-<script src="app.js?v=20261218l"></script>
+<script src="config.js?v=20261218m"></script>
+<script src="app.js?v=20261218m"></script>
 
 </body>
 </html>
