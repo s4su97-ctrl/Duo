@@ -256,7 +256,7 @@ async function enableNativePush() {
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
-  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(80);
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(50);
   $("chat").innerHTML = "";
   const rows=(data||[]).reverse(), deleted=new Set(rows.filter(x=>x.kind==="delete").map(x=>x.body));
   window.__reactions={}; rows.filter(x=>x.kind==="reaction").forEach(x=>{try{const r=JSON.parse(x.body);window.__reactions[r.id]=r.emoji;}catch(e){}});
@@ -312,9 +312,12 @@ async function addMsg(m) {
 }
 async function sendMsg(row) {
   if (!couple || !couple.user_b) { toast("Connect with your partner first (Profile tab)"); return false; }
+  const temp={id:"temp-"+Date.now(),sender_id:user.id,created_at:new Date().toISOString(),...row};
+  addMsg(temp); scrollBottom("chat");
   const { data, error } = await sb.from("messages").insert({ couple_id: couple.id, sender_id: user.id, receiver_id: partner.id, ...row }).select().single();
-  if (error) { toast(error.message); return false; }
-  await addMsg(data); scrollBottom("chat");
+  const el=document.querySelector(`[data-id="${temp.id}"]`);
+  if (error) { if(el)el.remove(); toast(error.message); return false; }
+  if(el){el.dataset.id=data.id; const t=el.querySelector("small"); if(t)t.textContent=fmt(data.created_at)+ticks(data);}
   sb.functions.invoke("push", { body: { action: "send", message_id: data.id } }).catch(() => {});
   return true;
 }
