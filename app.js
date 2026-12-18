@@ -136,7 +136,7 @@ async function enterHome() {
   show("home");
   renderHeader(); renderProfile(); renderConnect(); renderAccount();
   buildMoodUI();
-  if (connected) { subscribeAll(); loadChat(); loadPartnerMood(); loadMemories(); }
+  if (connected) { subscribeAll(); loadChat(); loadPartnerMood(); loadMemories(); loadHomeExtras(); }
   else {
     $("chat").innerHTML = "";
     const w = document.createElement("div"); w.className = "wait";
@@ -256,7 +256,7 @@ async function enableNativePush() {
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
-  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).neq("kind", "memory").order("created_at", { ascending: false }).limit(100);
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).not("kind","in","(memory,daily,note,countdown)").order("created_at", { ascending: false }).limit(100);
   $("chat").innerHTML = "";
   for (const m of (data || []).reverse()) await addMsg(m);
   scrollBottom("chat");
@@ -278,7 +278,7 @@ async function sync() {
   if (!couple || !couple.user_b || document.hidden || syncing) return;
   syncing = true;
   try {
-    const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).neq("kind", "memory").order("created_at", { ascending: false }).limit(30);
+    const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).not("kind","in","(memory,daily,note,countdown)").order("created_at", { ascending: false }).limit(30);
     let fresh = false;
     for (const m of (data || []).reverse()) {
       if (document.querySelector(`[data-id="${m.id}"]`)) setStatus(m);
@@ -383,6 +383,14 @@ async function renderMemory() {
   const cap = document.createElement("div"); cap.className = "mem-cap";
   const date = meta.date ? new Date(meta.date + "T00:00:00").toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) : "";
   cap.innerHTML = "<b></b><small></small>";
+  const onThisDay = meta.date && meta.date.slice(5) === new Date().toISOString().slice(5,10);
+  if (onThisDay) cap.querySelector("b").textContent = "On this day · " + (meta.caption || "A memory together");
+  const actions=document.createElement("div"); actions.className="mem-bar";
+  const edit=document.createElement("button"); edit.className="chip"; edit.textContent="Edit";
+  edit.onclick=async()=>{const caption=prompt("Caption",meta.caption||""); if(caption===null)return; const date=prompt("Date (YYYY-MM-DD)",meta.date||"")||meta.date; const place=prompt("Place",meta.place||"")||""; const {error}=await sb.from("messages").update({body:JSON.stringify({caption,date,place})}).eq("id",m.id); toast(error?error.message:"Memory updated"); loadMemories();};
+  const del=document.createElement("button"); del.className="chip"; del.textContent="Delete";
+  del.onclick=async()=>{if(!confirm("Delete this memory?"))return; await sb.storage.from("media").remove([m.media_path]); const {error}=await sb.from("messages").delete().eq("id",m.id); toast(error?error.message:"Memory deleted"); loadMemories();};
+  actions.append(edit,del); cap.append(actions);
   cap.querySelector("b").textContent = meta.caption || "A memory together";
   cap.querySelector("small").textContent = [date, meta.place].filter(Boolean).join(" · ");
   box.append(cap);
@@ -410,6 +418,27 @@ $("mem-file").onchange = async (e) => {
     toast("Memory added"); loadMemories();
   } catch (err) { toast("Could not add memory"); }
 };
+let touchX=null;
+$("mem-slide").addEventListener("touchstart",e=>touchX=e.touches[0].clientX,{passive:true});
+$("mem-slide").addEventListener("touchend",e=>{if(touchX===null||!memories.length)return; const dx=e.changedTouches[0].clientX-touchX; touchX=null; if(Math.abs(dx)<40)return; memIndex=(memIndex+(dx<0?1:-1)+memories.length)%memories.length; renderMemory();},{passive:true});
+const QUESTIONS=["What made you smile today?","What is one small thing you want us to do together?","When did you feel closest to me recently?","What should we cook or eat together next?","What is one dream you want us to chase?","What did I do recently that made you feel loved?","Where should our next trip be?"];
+async function loadHomeExtras(){
+ if(!couple||!couple.user_b)return;
+ const day=new Date().toISOString().slice(0,10), q=QUESTIONS[Math.floor(Date.now()/86400000)%QUESTIONS.length];
+ const {data}=await sb.from("messages").select("*").eq("couple_id",couple.id).in("kind",["daily","note","countdown"]).order("created_at",{ascending:false}).limit(50);
+ const rows=data||[], daily=rows.filter(x=>x.kind==="daily"&&x.body&&JSON.parse(x.body).day===day);
+ const dc=$("daily-card"); dc.innerHTML="<h3>Daily question</h3><p></p>"; dc.querySelector("p").textContent=q;
+ const mine=daily.find(x=>x.sender_id===user.id), theirs=daily.find(x=>x.sender_id===partner.id);
+ if(mine&&theirs){const p=document.createElement("p");p.textContent="You: "+JSON.parse(mine.body).answer+" · "+(partner.name||"Partner")+": "+JSON.parse(theirs.body).answer;dc.append(p);}
+ else if(mine){const p=document.createElement("p");p.textContent="Your answer is saved. Partner answer will reveal when both answer.";dc.append(p);}
+ else{const i=document.createElement("input");i.className="field";i.placeholder="Your answer";const b=document.createElement("button");b.className="btn";b.textContent="Answer";b.onclick=async()=>{if(!i.value.trim())return;await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"daily",body:JSON.stringify({day,answer:i.value.trim()})});loadHomeExtras();};dc.append(i,b);}
+ const cc=$("count-card"); const cd=rows.find(x=>x.kind==="countdown"); cc.innerHTML="<h3>Countdown</h3>";
+ if(cd){const m=JSON.parse(cd.body),days=Math.ceil((new Date(m.date)-new Date())/86400000);const p=document.createElement("p");p.textContent=m.title+": "+(days>0?days+" days to go":days===0?"Today":"Done");cc.append(p);}
+ const ci=document.createElement("input");ci.className="field";ci.placeholder="Next meet / anniversary";const cdate=document.createElement("input");cdate.className="field";cdate.type="date";const cb=document.createElement("button");cb.className="btn ghost";cb.textContent="Set countdown";cb.onclick=async()=>{if(!ci.value||!cdate.value)return;await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"countdown",body:JSON.stringify({title:ci.value,date:cdate.value})});loadHomeExtras();};cc.append(ci,cdate,cb);
+ const nc=$("note-card"); const note=rows.find(x=>x.kind==="note"&&x.sender_id===partner.id); nc.innerHTML="<h3>Love note</h3>";const np=document.createElement("p");np.textContent=note?note.body:"No note yet";nc.append(np);
+ const ni=document.createElement("input");ni.className="field";ni.placeholder="Write a note for your partner";const nb=document.createElement("button");nb.className="btn";nb.textContent="Leave note";nb.onclick=async()=>{if(!ni.value.trim())return;await sb.from("messages").insert({couple_id:couple.id,sender_id:user.id,receiver_id:partner.id,kind:"note",body:ni.value.trim()});toast("Note left");ni.value="";};nc.append(ni,nb);
+}
+$("backup").onclick=async()=>{const {data}=await sb.from("messages").select("*").eq("couple_id",couple.id).order("created_at",{ascending:true}).limit(1000);const blob=new Blob([JSON.stringify(data||[],null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="duo-backup.json";a.click();};
 /* ---------- MOOD ---------- */
 function buildMoodUI() {
   const g = $("mood-grid"); g.innerHTML = "";
