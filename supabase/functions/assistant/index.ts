@@ -1,5 +1,5 @@
 const KEY = Deno.env.get("GEMINI_API_KEY")!;
-const MODEL = "gemini-3.8-flash";
+const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -69,40 +69,41 @@ Deno.serve(async (req) => {
       : [{ text: cleanText }];
     contents.push({ role: "user", parts });
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 45_000);
-    let r: Response;
-    try {
-      r = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-        {
-          method: "POST",
-          signal: controller.signal,
-          headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYS }] },
-            contents,
-            generationConfig: {
-              temperature: 0.8,
-              maxOutputTokens: 1600,
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: "OBJECT",
-                properties: {
-                  transcript: { type: "STRING" },
-                  reply: { type: "STRING" },
-                  partner_message: { type: "STRING" },
+    let r: Response | null = null;
+    for (const model of MODELS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), model.includes("lite") ? 25_000 : 15_000);
+      try {
+        r = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SYS }] },
+              contents,
+              generationConfig: {
+                temperature: 0.8,
+                maxOutputTokens: 900,
+                responseMimeType: "application/json",
+                responseSchema: {
+                  type: "OBJECT",
+                  properties: {
+                    transcript: { type: "STRING" },
+                    reply: { type: "STRING" },
+                    partner_message: { type: "STRING" },
+                  },
+                  required: ["transcript", "reply", "partner_message"],
                 },
-                required: ["transcript", "reply", "partner_message"],
               },
-            },
-          }),
-        },
-      );
-    } finally {
-      clearTimeout(timer);
+            }),
+          },
+        );
+        if (r.ok) break;
+      } catch { r = null; } finally { clearTimeout(timer); }
     }
-
+    if (!r) return json({ error: "assistant took too long, try again" }, 504);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return json({ error: j?.error?.message ?? "assistant is busy, try again" }, 502);
     const raw = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "{}";

@@ -256,7 +256,7 @@ async function enableNativePush() {
 
 /* ---------- CHAT ---------- */
 async function loadChat() {
-  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(300);
+  const { data } = await sb.from("messages").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(100);
   $("chat").innerHTML = "";
   for (const m of (data || []).reverse()) await addMsg(m);
   scrollBottom("chat");
@@ -288,7 +288,7 @@ async function sync() {
     markSeen();
   } finally { syncing = false; }
 }
-setInterval(sync, 4000);
+setInterval(sync, 15000);
 document.addEventListener("visibilitychange", sync);
 async function signed(path) {
   if (urlCache[path]) return urlCache[path];
@@ -543,6 +543,6 @@ function subscribeAll() {
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218d").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218e").catch(() => {});
 boot();
 })();
