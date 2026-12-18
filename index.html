@@ -92,6 +92,13 @@ header .t b,.card h3{font-size:17px;font-weight:600}
 .moods .i{width:30px;height:30px;color:var(--sage)}.moods small{margin-top:6px}
 .big .i{width:56px;height:56px;color:var(--sage)}
 .toast{background:var(--ink);color:#090c14}
+.cycle-strip{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+.cycle-strip span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--cream);border:1px solid var(--line);color:var(--mute)}
+.cycle-strip span.period{background:#c9503f;color:#fff;border-color:#c9503f;font-weight:700}
+.cycle-strip span.expected{border-color:#c9503f;color:#e8a09a;font-weight:700}
+.cycle-strip span.today{outline:2px solid var(--sage)}
+.care{background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+.auth h1{letter-spacing:-.5px}
 </style>
 </head>
 
@@ -102,39 +109,17 @@ header .t b,.card h3{font-size:17px;font-weight:600}
 <section id="auth" class="auth hide">
   <div class="logo"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11z"/></svg></i>DUO</div>
   <h1>Closer, even when apart.</h1>
-  <p>A private space just for the two of you.</p>
+  <p>Login cheyyu, ullil keri partner-ine connect cheyyam. Oru private space, ningalkku randu perkku mathram.</p>
   <div class="sheet">
     <input id="a-name" class="field hide" placeholder="Your name" autocomplete="name">
     <input id="a-email" class="field" type="email" placeholder="Email" autocomplete="email">
-    <input id="a-pass" class="field" type="password" placeholder="Password (6+)" autocomplete="current-password">
+    <input id="a-pass" class="field" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
     <div id="a-err" class="err"></div>
     <button id="a-go" class="btn">Sign in</button>
     <button id="a-toggle" class="link">Create a new account</button>
   </div>
 </section>
 
-<!-- PAIRING -->
-<section id="pair" class="auth hide">
-  <div class="logo"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11z"/></svg></i>Partner Connection</div>
-  <h1>Connect with your partner</h1>
-  <p>One person creates a key and shares it. The other person enters that key here.</p>
-  <div class="sheet">
-    <div id="my-key-wrap" class="hide">
-      <small>Your connection key (share it with your partner)</small>
-      <div id="my-key" class="keybox"></div>
-      <button id="share-key" class="btn ghost">Share Key</button>
-      <div class="wait">Waiting for your partner to enter the key…</div>
-    </div>
-    <div id="pair-choose">
-      <button id="make-key" class="btn">Create a New Key</button>
-      <div class="wait" style="padding:10px">OR</div>
-      <input id="enter-key" class="field" placeholder="Enter your partner's key" maxlength="8" style="text-transform:uppercase;text-align:center;letter-spacing:4px">
-      <button id="use-key" class="btn ghost">Connect Using Key</button>
-    </div>
-    <div id="p-err" class="err"></div>
-    <button id="p-out" class="link">Sign out</button>
-  </div>
-</section>
 
 <!-- MAIN -->
 <section id="home" class="hide" style="flex:1;display:flex;flex-direction:column;min-height:0">
@@ -162,17 +147,17 @@ header .t b,.card h3{font-size:17px;font-weight:600}
       <div class="scroll">
         <div class="card" id="partner-mood"></div>
         <div class="card">
-          <h3>How am I feeling today?</h3>
+          <h3>How are you feeling?</h3>
           <div class="moods" id="mood-grid"></div>
         </div>
         <div class="card">
-          <h3>Right now</h3>
+          <h3>Right now I need / feel</h3>
           <div class="chips" id="tag-chips"></div>
         </div>
         <div class="card">
           <h3>Add a note (Optional)</h3>
-          <textarea id="mood-note" class="field" rows="2" placeholder="Share what's on your mind…"></textarea>
-          <button id="mood-save" class="btn">Share with Partner</button>
+          <textarea id="mood-note" class="field" rows="2" placeholder="Manassil ullathu ezhuthu… (optional)"></textarea>
+          <button id="mood-save" class="btn">Share feeling</button>
         </div>
       </div>
     </div>
@@ -197,6 +182,10 @@ header .t b,.card h3{font-size:17px;font-weight:600}
           <input id="p-file" type="file" accept="image/*" hidden>
           <input id="p-name" class="field" placeholder="Your name">
           <button id="p-save" class="btn">Save Profile</button>
+        </div>
+        <div class="card" id="connect-card">
+          <h3>Partner connection</h3>
+          <div id="connect-body"></div>
         </div>
         <div class="card">
           <h3>Account</h3>

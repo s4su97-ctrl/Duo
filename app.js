@@ -12,11 +12,11 @@ const urlCache = {};
 const ICONS = {"Happy": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 14q4 4 8 0M9 9.500v.500M15 9.500v.500\"/></svg>", "Loved": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11z\"/></svg>", "Okay": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 15h8M9 9.500v.500M15 9.500v.500\"/></svg>", "Tired": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z\"/></svg>", "Sad": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 16q4-4 8 0M9 9.500v.500M15 9.500v.500\"/></svg>", "Angry": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 16q4-3 8 0M7.500 8l3 1.500M16.500 8l-3 1.500\"/></svg>", "Stressed": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M7 15l2-1.500 2 1.500 2-1.500 2 1.500 2-1.500M9 9v1M15 9v1\"/></svg>", "Unwell": "<svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14 14.500V5a2 2 0 0 0-4 0v9.500a4 4 0 1 0 4 0zM12 10v7\"/></svg>"};
 const MOODS = Object.keys(ICONS);
 const moodName = (s) => s.replace(/^[^A-Za-z]+/, "");
-const TAGS = ["Hungry","Watched a good movie","Missing you","Want to meet","Sleepy","Busy","Need some alone time","Call me"];
+const TAGS = ["Missing you","Want to meet","Call me","Need a hug","Hungry","Sleepy","Busy","Need some alone time","Headache","Period pain","Want to talk","Just listen to me"];
 let selMood = null, selTags = new Set();
 
 function show(id) {
-  ["auth", "pair", "home"].forEach((s) => $(s).classList.toggle("hide", s !== id));
+  ["auth", "home"].forEach((s) => $(s).classList.toggle("hide", s !== id));
 }
 function toast(t) {
   const d = document.createElement("div");
@@ -54,7 +54,7 @@ $("a-go").onclick = async () => {
   boot();
 };
 async function logout() { await sb.auth.signOut(); cleanup(); show("auth"); }
-$("p-out").onclick = logout; $("p-logout").onclick = logout;
+$("p-logout").onclick = logout;
 
 function cleanup() {
   [chatSub, moodSub, coupleSub].forEach((s) => s && sb.removeChannel(s));
@@ -63,9 +63,6 @@ function cleanup() {
 }
 
 /* ---------- BOOT ---------- */
-// signing out would lose a device identity for good, so there is no sign out
-["p-out", "p-logout"].forEach((id) => $(id).classList.add("hide"));
-$("p-email").classList.add("hide"); // keep the card: it holds the notifications button
 function showStartError(msg) {
   ["a-name", "a-email", "a-pass", "a-toggle"].forEach((id) => $(id).classList.add("hide"));
   $("a-err").textContent = "Could not open: " + msg;
@@ -75,12 +72,7 @@ function showStartError(msg) {
 }
 async function boot() {
   let { data } = await sb.auth.getSession();
-  if (!data.session) {
-    // no login screen: a private identity is created for this device
-    const r = await sb.auth.signInAnonymously();
-    if (r.error) { showStartError(r.error.message); return; }
-    data = r.data;
-  }
+  if (!data.session) { show("auth"); return; }
   user = data.session.user;
   let { data: p } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
   if (!p) { await sb.from("profiles").insert({ id: user.id, name: user.user_metadata?.name || "" }); p = { id: user.id, name: "" }; }
@@ -89,77 +81,76 @@ async function boot() {
 }
 async function loadCouple() {
   const { data } = await sb.from("couples").select("*").or(`user_a.eq.${user.id},user_b.eq.${user.id}`);
-  couple = (data || []).find((c) => c.user_b) || (data && data[0]);
-  if (couple && couple.user_b) { await enterHome(); return; }
-  show("pair");
-  if (couple) showKey(couple.invite_key);
-  if (coupleSub) sb.removeChannel(coupleSub);
-  coupleSub = sb.channel("couple-wait").on("postgres_changes", { event: "UPDATE", schema: "public", table: "couples" },
-    (pl) => { if (pl.new.user_b) loadCouple(); }).subscribe();
+  couple = (data || []).find((c) => c.user_b) || (data && data[0]) || null;
+  await enterHome();
+  if (!(couple && couple.user_b)) {
+    if (coupleSub) sb.removeChannel(coupleSub);
+    coupleSub = sb.channel("couple-wait").on("postgres_changes", { event: "UPDATE", schema: "public", table: "couples" },
+      (pl) => { if (pl.new.user_b && (pl.new.user_a === user.id || pl.new.user_b === user.id)) loadCouple(); }).subscribe();
+  }
 }
-function showKey(k) {
-  $("my-key").textContent = k;
-  $("my-key-wrap").classList.remove("hide"); $("pair-choose").classList.add("hide");
+function renderConnect() {
+  const box = $("connect-body"); if (!box) return; box.innerHTML = "";
+  const p = (t) => { const e = document.createElement("p"); e.textContent = t; e.style.color = "var(--mute)"; box.append(e); return e; };
+  const btn = (label, fn, ghost) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.style.marginBottom = "8px"; b.textContent = label; b.onclick = fn; box.append(b); return b; };
+  if (couple && couple.user_b) { p("Connected with " + (partner.name || "your partner") + " ✓"); return; }
+  if (couple && couple.invite_key) {
+    p("Share this key with your partner. Avarkku Profile > Partner connection-il ee key enter cheyyam.");
+    const k = document.createElement("div"); k.className = "keybox"; k.textContent = couple.invite_key; box.append(k);
+    btn("Share key", async () => {
+      const text = "Join me on DUO: https://s4su97-ctrl.github.io/Duo/  Our key: " + couple.invite_key;
+      if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} }
+      else { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) {} }
+    });
+    p("Waiting for your partner… connect aayal app thaniye update aavum.");
+    return;
+  }
+  p("Partner-ine connect cheyyan oru key undakki share cheyyu, allenkil partner thanna key enter cheyyu.");
+  btn("Create my key", async () => {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let key = ""; const a = new Uint8Array(8); crypto.getRandomValues(a);
+    a.forEach((n) => (key += alphabet[n % alphabet.length]));
+    const { data, error } = await sb.from("couples").insert({ user_a: user.id, invite_key: key }).select().single();
+    if (error) return toast(error.message);
+    couple = data; renderConnect(); loadCouple();
+  });
+  const input = document.createElement("input"); input.className = "field"; input.placeholder = "Partner-inte key enter cheyyu"; input.maxLength = 8;
+  input.style.cssText = "text-transform:uppercase;text-align:center;letter-spacing:4px"; box.append(input);
+  btn("Connect with this key", async () => {
+    const k = input.value.trim().toUpperCase();
+    if (k.length < 6) return toast("Key enter cheyyu");
+    const { error } = await sb.rpc("redeem_key", { k });
+    if (error) return toast(error.message.includes("invalid") ? "Wrong or already used key" : error.message);
+    toast("Connected ✓"); loadCouple();
+  }, true);
 }
-$("make-key").onclick = async () => {
-  $("p-err").textContent = "";
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let key = ""; const a = new Uint8Array(8); crypto.getRandomValues(a);
-  a.forEach((n) => (key += alphabet[n % alphabet.length]));
-  const { data, error } = await sb.from("couples").insert({ user_a: user.id, invite_key: key }).select().single();
-  if (error) { $("p-err").textContent = error.message; return; }
-  couple = data; showKey(key); loadCouple();
-};
-$("use-key").onclick = async () => {
-  $("p-err").textContent = "";
-  const k = $("enter-key").value.trim();
-  if (k.length < 6) { $("p-err").textContent = "Enter the key"; return; }
-  const { error } = await sb.rpc("redeem_key", { k });
-  if (error) { $("p-err").textContent = error.message.includes("invalid") ? "Wrong or already used key" : error.message; return; }
-  loadCouple();
-};
-$("share-key").onclick = async () => {
-  const text = `Join me on DUO. Our key: ${couple.invite_key}`;
-  if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} }
-  else { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) {} }
-};
-
-/* ---------- TRY WITHOUT PARTNER ---------- */
-const tryBtn = document.createElement("button");
-tryBtn.className = "link"; tryBtn.textContent = "Skip for now, look around →";
-tryBtn.onclick = async () => {
-  if (coupleSub) { sb.removeChannel(coupleSub); coupleSub = null; }
-  couple = null; partner = { id: null, name: "Partner" };
-  show("home"); renderHeader(); renderProfile(); $("h-sub").textContent = "Preview: not connected";
-  buildMoodUI(); renderPartnerMood(null);
-  card("mood-history").append(el("h3", "Mood history"), el("p", "Nothing yet"));
-  card("period-card").append(el("h3", "Period tracker"), el("p", "Connect your partner to save dates."));
-  await loadAI();
-};
-// preview mode: nothing that needs a partner is sent; reload the page to get back to pairing
-["c-send", "c-photo", "c-mic", "mood-save"].forEach((id) => document.addEventListener("click", (e) => {
-  if (!couple && e.target.closest("#" + id)) { e.stopImmediatePropagation(); toast("Connect your partner first"); }
-}, true));
-$("p-err").before(tryBtn);
-
 /* ---------- HOME ---------- */
 async function enterHome() {
-  if (coupleSub) { sb.removeChannel(coupleSub); coupleSub = null; }
-  const pid = couple.user_a === user.id ? couple.user_b : couple.user_a;
-  const { data } = await sb.from("profiles").select("*").eq("id", pid).maybeSingle();
-  partner = data || { id: pid, name: "" };
+  const connected = !!(couple && couple.user_b);
+  if (connected && coupleSub) { sb.removeChannel(coupleSub); coupleSub = null; }
+  if (connected) {
+    const pid = couple.user_a === user.id ? couple.user_b : couple.user_a;
+    const { data } = await sb.from("profiles").select("*").eq("id", pid).maybeSingle();
+    partner = data || { id: pid, name: "" };
+  } else partner = { id: null, name: "Partner" };
   show("home");
-  renderHeader(); renderProfile();
+  renderHeader(); renderProfile(); renderConnect();
   buildMoodUI();
-  await loadChat(); await loadPartnerMood(); await loadAI();
-  subscribeAll();
+  if (connected) { await loadChat(); await loadPartnerMood(); subscribeAll(); }
+  else {
+    $("chat").innerHTML = "";
+    const w = document.createElement("div"); w.className = "wait";
+    w.textContent = "Partner connect cheythittilla. Profile tab-il Partner connection-il poyi key share cheyyu allenkil partner-inte key enter cheyyu.";
+    $("chat").append(w); renderPartnerMood(null);
+  }
+  await loadAI();
   if (nativePush) enableNativePush().catch((e) => toast(e.message));
   else if (canPush && Notification.permission === "granted") enablePush().catch(() => {});
 }
 function renderHeader() {
   setAvatar($("h-av"), partner);
   $("h-name").textContent = partner.name || "Partner";
-  $("h-sub").textContent = "DUO";
+  $("h-sub").textContent = (couple && couple.user_b) ? "DUO · connected" : "DUO · partner not connected yet";
 }
 function renderProfile() {
   setAvatar($("p-av"), me); $("p-name").value = me.name || ""; $("p-email").textContent = user.email;
@@ -291,6 +282,7 @@ async function addMsg(m) {
   const t = document.createElement("small"); t.textContent = fmt(m.created_at) + (m.sender_id === user.id ? ticks(m) : ""); d.append(t);
 }
 async function sendMsg(row) {
+  if (!couple || !couple.user_b) { toast("Aadyam partner-ine connect cheyyu (Profile tab)"); return false; }
   const { data, error } = await sb.from("messages").insert({ couple_id: couple.id, sender_id: user.id, receiver_id: partner.id, ...row }).select().single();
   if (error) { toast(error.message); return false; }
   await addMsg(data); scrollBottom("chat");
@@ -363,6 +355,7 @@ function buildMoodUI() {
   });
 }
 $("mood-save").onclick = async () => {
+  if (!couple || !couple.user_b) return toast("Aadyam partner-ine connect cheyyu (Profile tab)");
   if (!selMood) return toast("Pick a mood");
   const { error } = await sb.from("moods").insert({ couple_id: couple.id, user_id: user.id, mood: selMood, note: $("mood-note").value.trim(), tags: [...selTags] });
   if (error) return toast(error.message);
@@ -380,6 +373,10 @@ function renderPartnerMood(m) {
   const l = document.createElement("div"); l.style.textAlign = "center"; l.style.fontWeight = "700"; l.textContent = moodName(m.mood); box.append(l);
   (m.tags || []).forEach((t) => { const c = document.createElement("span"); c.className = "chip on tag"; c.textContent = t; box.append(c); });
   if (m.note) { const n = document.createElement("p"); n.textContent = m.note; box.append(n); }
+  const careMap = { Sad: "Kurachu neram koode irunnu kelkku. Fix cheyyan nokkanda, koode undennu thonniyal mathi.", Angry: "Ippol argue cheyyanda. Kurachu kazhinju calm aayi samsarikku.", Stressed: "Oru chai / vellam koduthu, innathe load kurakkan enthu cheyyam ennu chodikku.", Tired: "Rest edukkan vidu. Cheriya karyangal nee ettedukku.", Unwell: "Vellam, food, medicine undo ennu nokku. Doctor venamo ennu chodikku.", Loved: "Ithu thanne aanu best moment. Oru cheriya reply / hug marakkanda.", Happy: "Santhosham share cheyyu, innu entha special ennu chodikku.", Okay: "Normal day aanu. Oru cheriya check-in mathi." };
+  const care = document.createElement("div"); care.className = "care";
+  care.textContent = "💛 " + (careMap[moodName(m.mood)] || "Koode undennu ariyikku.");
+  box.append(care);
   const s = document.createElement("small"); s.style.color = "var(--mute)"; s.textContent = new Date(m.created_at).toLocaleString(); box.append(s);
 }
 
@@ -401,7 +398,7 @@ async function loadPeriods() {
   if (error) return c.append(el("div", error.message, "err"));
   c.innerHTML = ""; c.append(el("h3", "Period tracker"));
   // one person's cycle: whoever logged the latest entry
-  const rows = data.filter((r) => r.user_id === data[0].user_id), last = rows[0];
+  const rows = data.length ? data.filter((r) => r.user_id === data[0].user_id) : [], last = rows[0];
   if (!last) c.append(el("p", "No dates yet. Add the first day of the last period."));
   else {
     const gaps = rows.slice(0, -1).map((r, i) => dayNum(r.start_date) - dayNum(rows[i + 1].start_date)).filter((g) => g >= 15 && g <= 60);
@@ -410,6 +407,17 @@ async function loadPeriods() {
     c.append(el("p", (last.user_id === user.id ? "You" : partner.name || "Partner") + " · last started " + nice(start) + (last.end_date ? ", ended " + nice(dayNum(last.end_date)) : "")));
     if (!last.end_date && now - start < 10) c.append(el("p", "Day " + (now - start + 1) + " of period"));
     c.append(el("p", "Next expected: " + nice(next) + (left > 0 ? " (in " + left + " days)" : left === 0 ? " (today)" : " (" + -left + " days late)")));
+    const strip = el("div", "", "cycle-strip");
+    for (let i = 0; i < cycle; i++) {
+      const d = start + i, span = el("span", String(new Date(d * DAY).getUTCDate()));
+      const periodLen = last.end_date ? dayNum(last.end_date) - start + 1 : 5;
+      if (i < periodLen) span.className = "period";
+      if (d === next) span.className = "expected";
+      if (d === now) span.classList.add("today");
+      span.title = nice(d); strip.append(span);
+    }
+    c.append(strip);
+    c.append(el("p", "Cycle day " + Math.min(now - start + 1, cycle) + " of about " + cycle + " days."));
     const s = el("small", "Estimate only, using a " + cycle + "-day cycle. Not for preventing or planning pregnancy."); s.style.color = "var(--mute)"; c.append(s);
   }
   const input = el("input", "", "field"); input.type = "date"; input.max = today(); input.value = today(); c.append(input);
@@ -423,12 +431,17 @@ async function loadPeriods() {
 async function loadMoodHistory() {
   const { data } = await sb.from("moods").select("*").eq("couple_id", couple.id).order("created_at", { ascending: false }).limit(14);
   const c = card("mood-history");
-  c.append(el("h3", "Mood history"));
+  c.append(el("h3", "Feelings history"));
   if (!data || !data.length) return c.append(el("p", "Nothing yet"));
   data.forEach((m) => c.append(el("p", new Date(m.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " · " + (m.user_id === user.id ? "You" : partner.name || "Partner") + " · " + moodName(m.mood) + (m.tags && m.tags.length ? " · " + m.tags.join(", ") : ""))));
 }
 async function refreshMoodTab() {
-  if (!couple || !couple.user_b) return;
+  if (!couple || !couple.user_b) {
+    renderPartnerMood(null);
+    const c = card("period-card"); c.append(el("h3", "Period tracker"), el("p", "Partner connect cheythal dates save cheyyam. Profile tab-il connect cheyyu."));
+    const h = card("mood-history"); h.append(el("h3", "Feelings history"), el("p", "Partner connect cheythal feelings ivide kaanam."));
+    return;
+  }
   await loadPartnerMood(); await loadMoodHistory(); await loadPeriods();
 }
 
