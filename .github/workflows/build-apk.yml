@@ -34,8 +34,7 @@ jobs:
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/push-notifications@7
           npx cap init DUO com.duo.app --web-dir www
           echo '{"appId":"com.duo.app","appName":"DUO","webDir":"www","server":{"url":"https://s4su97-ctrl.github.io/Duo/","cleartext":false}}' > capacitor.config.json
-          npx cap add android
-          cp google-services.json android/app/google-services.json
+          npx cap add android cp google-services.json android/app/google-services.json
           # camera, microphone and photo permissions for chat/voice/photos
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />#' android/app/src/main/AndroidManifest.xml
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
