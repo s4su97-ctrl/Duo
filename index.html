@@ -160,6 +160,7 @@ nav button{font-size:10px} .chip{font-size:12px} .mem-cap b{font-size:16px}
 .partner-modal{position:fixed;inset:0;background:rgba(30,25,20,.35);display:grid;place-items:center;z-index:50;padding:20px}
 .partner-card{background:rgba(255,255,255,.9);border-radius:32px;padding:24px;text-align:center;max-width:340px;width:100%}
 .partner-card img{width:150px;height:150px;border-radius:50%;object-fit:cover}
+header{display:flex;align-items:center;justify-content:space-between}.head-center{text-align:center;display:grid;justify-items:center;gap:1px}.head-center .av{width:48px;height:48px}.side-menu{display:none;position:fixed;right:12px;top:96px;z-index:60;background:rgba(255,255,255,.92);border-radius:22px;padding:10px;box-shadow:0 12px 35px #0002}.side-menu.on{display:grid}.side-menu button{border:0;background:transparent;padding:10px 18px;text-align:left;font:inherit}
 </style>
 </head>
 
@@ -184,10 +185,8 @@ nav button{font-size:10px} .chip{font-size:12px} .mem-cap b{font-size:16px}
 
 <!-- MAIN -->
 <section id="home" class="hide" style="flex:1;display:flex;flex-direction:column;min-height:0">
-  <header>
-    <div class="av" id="h-av"></div>
-    <div class="t"><b id="h-name">DUO</b><small id="h-sub">two hearts, one little world</small></div><button id="partner-view" class="chip">Partner</button>
-  </header>
+  <header><button id="back-btn" class="chip">‹</button><div class="head-center"><div class="av" id="h-av"></div><b id="h-name">DUO</b><small id="h-sub"></small></div><button id="menu-btn" class="chip">☰</button></header>
+<div id="side-menu" class="side-menu"><button data-go="v-home">Home</button><button data-go="v-chat">Chat</button><button data-go="v-mood">Mood</button><button data-go="v-ai">AI Assistant</button><button data-go="v-profile">Profile</button></div>
 
   <main>
 
@@ -309,8 +308,8 @@ nav button{font-size:10px} .chip{font-size:12px} .mem-cap b{font-size:16px}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261218x"></script>
-<script src="app.js?v=20261218x"></script>
+<script src="config.js?v=20261218y"></script>
+<script src="app.js?v=20261218y"></script>
 
 </body>
 </html>

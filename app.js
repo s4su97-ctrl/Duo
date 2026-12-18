@@ -149,7 +149,7 @@ async function enterHome() {
 }
 function renderHeader() {
   setAvatar($("h-av"), partner);
-  $("h-name").textContent = "DUO";
+  $("h-name").textContent = partner.name || "Partner";
   const lines=["two hearts, one little world","closer, even when apart","your person, your home","small moments, big love"]; $("h-sub").textContent = lines[new Date().getDate()%lines.length];
 }
 
@@ -642,5 +642,9 @@ boot();
 
 $("fb-send").onclick=()=>{const text=$("fb-text").value.trim(); if(!text)return toast("Write feedback first"); const subject=encodeURIComponent("DUO feedback: "+$("fb-type").value+" ("+$("fb-rating").value+"/5)"); const body=encodeURIComponent(text+"\n\nFrom: "+(user&&user.email||"DUO user")); location.href="mailto:shameemkarattuchali@gmail.com?subject="+subject+"&body="+body;};
 
-$("partner-view").onclick=()=>{const m=document.createElement("div");m.className="partner-modal";const c=document.createElement("div");c.className="partner-card";if(partner.avatar_url){const i=document.createElement("img");i.src=partner.avatar_url;c.append(i);}const h=document.createElement("h2");h.textContent=partner.name||"Partner";const p=document.createElement("p");p.textContent="Your person in DUO";const b=document.createElement("button");b.className="btn";b.textContent="Close";b.onclick=()=>m.remove();c.append(h,p,b);m.append(c);m.onclick=e=>{if(e.target===m)m.remove();};document.body.append(m);};
-$("h-av").onclick=()=>$("partner-view").click();
+document.querySelector(".head-center").onclick=()=>{const m=document.createElement("div");m.className="partner-modal";const c=document.createElement("div");c.className="partner-card";if(partner.avatar_url){const i=document.createElement("img");i.src=partner.avatar_url;c.append(i);}const h=document.createElement("h2");h.textContent=partner.name||"Partner";const p=document.createElement("p");p.textContent="Your person in DUO";const b=document.createElement("button");b.className="btn";b.textContent="Close";b.onclick=()=>m.remove();c.append(h,p,b);m.append(c);m.onclick=e=>{if(e.target===m)m.remove();};document.body.append(m);};
+
+
+$("menu-btn").onclick=()=>$("side-menu").classList.toggle("on");
+document.querySelectorAll("#side-menu button").forEach(b=>b.onclick=()=>{document.querySelector(`nav button[data-v="${b.dataset.go.slice(2)}"]`)?.click();$("side-menu").classList.remove("on");});
+$("back-btn").onclick=()=>{const cur=document.querySelector(".view.on")?.id; document.querySelector(`nav button[data-v="${cur==="v-chat"?"home":"chat"}"]`)?.click();};
