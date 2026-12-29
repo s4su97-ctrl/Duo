@@ -16,7 +16,16 @@ const TAGS = ["Missing you","Want to meet","Call me","Need a hug","Hungry","Slee
 let selMood = null, selTags = new Set();
 
 function show(id) {
-  ["auth", "home"].forEach((s) => $(s).classList.toggle("hide", s !== id));
+  ["splash", "auth", "home"].forEach((s) => $(s).classList.toggle("hide", s !== id));
+}
+/* Only ever called once we know there is no saved session (or on
+   sign-out), so the login form never flashes for a logged-in user. */
+function showAuth() {
+  ["a-email", "a-pass", "a-toggle"].forEach((id) => $(id).classList.remove("hide"));
+  $("a-name").classList.toggle("hide", !signup);
+  $("a-go").textContent = signup ? "Create account" : "Sign in";
+  $("a-go").onclick = authGo;
+  show("auth");
 }
 function toast(t) {
   const d = document.createElement("div");
@@ -40,7 +49,7 @@ $("a-toggle").onclick = () => {
   $("a-toggle").textContent = signup ? "I have an account, sign in" : "Create a new account";
   $("a-err").textContent = "";
 };
-$("a-go").onclick = async () => {
+async function authGo() {
   const email = $("a-email").value.trim(), password = $("a-pass").value;
   $("a-err").textContent = "";
   if (!email || password.length < 6) { $("a-err").textContent = "Email and a password of 6+ characters needed"; return; }
@@ -52,8 +61,9 @@ $("a-go").onclick = async () => {
   if (r.error) { $("a-err").textContent = r.error.message; return; }
   if (signup && !r.data.session) { $("a-err").textContent = "Verify your email, then sign in"; return; }
   boot();
-};
-async function logout() { await sb.auth.signOut(); cleanup(); show("auth"); }
+}
+$("a-go").onclick = authGo;
+async function logout() { await sb.auth.signOut(); cleanup(); showAuth(); }
 $("p-logout").onclick = logout;
 
 function cleanup() {
@@ -71,13 +81,20 @@ function showStartError(msg) {
   show("auth");
 }
 async function boot() {
-  let { data } = await sb.auth.getSession();
-  if (!data.session) { show("auth"); return; }
-  user = data.session.user;
-  let { data: p } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
-  if (!p) { await sb.from("profiles").insert({ id: user.id, name: user.user_metadata?.name || "" }); p = { id: user.id, name: "" }; }
-  me = p;
-  await loadCouple();
+  /* Splash (already the first paint in index.html) stays up while the
+     saved session is restored — login form only if truly logged out. */
+  show("splash");
+  try {
+    let { data } = await sb.auth.getSession();
+    if (!data.session) { showAuth(); return; }
+    user = data.session.user;
+    let { data: p } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    if (!p) { await sb.from("profiles").insert({ id: user.id, name: user.user_metadata?.name || "" }); p = { id: user.id, name: "" }; }
+    me = p;
+    await loadCouple();
+  } catch (e) {
+    showStartError((e && e.message) || "network error");
+  }
 }
 async function loadCouple() {
   const { data } = await sb.from("couples").select("*").or(`user_a.eq.${user.id},user_b.eq.${user.id}`);
@@ -136,7 +153,11 @@ async function enterHome() {
   show("home");
   renderHeader(); renderProfile(); renderConnect(); renderAccount();
   buildMoodUI();
-  if (connected) { subscribeAll(); loadMemories(); setTimeout(()=>{loadChat();loadPartnerMood();loadHomeExtras();},350); }
+  if (connected) {
+    /* Land straight in chat on open, like a messaging app. */
+    document.querySelector('nav button[data-v="chat"]').click();
+    subscribeAll(); loadMemories(); setTimeout(()=>{loadChat();loadPartnerMood();loadHomeExtras();},350);
+  }
   else {
     $("chat").innerHTML = "";
     const w = document.createElement("div"); w.className = "wait";
@@ -285,14 +306,15 @@ async function sync() {
     let fresh = false;
     for (const m of (data || []).reverse()) {
       if (document.querySelector(`[data-id="${m.id}"]`)) setStatus(m);
-      else { await addMsg(m); fresh = true; }
+      else { addMsg(m); fresh = true; }
     }
-    if (fresh) scrollBottom("chat");
-    markSeen();
+    if (fresh) { scrollBottom("chat"); markSeen(); }
   } finally { syncing = false; }
 }
 setInterval(sync, 30000);
 document.addEventListener("visibilitychange", sync);
+window.addEventListener("online", sync);
+window.addEventListener("focus", sync);
 async function signed(path) {
   if (urlCache[path]) return urlCache[path];
   const { data } = await sb.storage.from("media").createSignedUrl(path, 3600);
@@ -631,12 +653,12 @@ function subscribeAll() {
   chatSub = sb.channel("msgs").on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `couple_id=eq.${couple.id}` },
     async (pl) => { if (pl.new.sender_id !== user.id) { await addMsg(pl.new); scrollBottom("chat"); markSeen(); } })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `couple_id=eq.${couple.id}` },
-    (pl) => setStatus(pl.new)).subscribe();
+    (pl) => setStatus(pl.new)).subscribe((status) => { if (status === "SUBSCRIBED") sync(); });
   moodSub = sb.channel("moods").on("postgres_changes", { event: "INSERT", schema: "public", table: "moods", filter: `couple_id=eq.${couple.id}` },
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261218j").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261229d").catch(() => {});
 boot();
 })();
 

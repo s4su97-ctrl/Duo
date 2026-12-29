@@ -1,5 +1,5 @@
-const C = "duo-v13-20261218";
-const SHELL = ["./", "index.html", "app.js", "config.js", "icon.svg", "manifest.webmanifest"];
+const C = "duo-v18-20261229";
+const SHELL = ["./", "index.html", "app.js", "config.js", "icon.svg", "manifest.webmanifest", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
@@ -9,9 +9,32 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("push", (e) => {
   const d = e.data ? e.data.json() : {};
-  e.waitUntil(self.registration.showNotification(d.title || "DUO", { body: d.body || "New message", icon: "icon-512.png", tag: "duo-msg", renotify: true }));
+  // Like Muse/WhatsApp notifications: round partner DP at the side
+  // (icon — Android/Chrome circle-crops it), small Duo rings badge
+  // below it, message text max 2 lines, no extra buttons/text.
+  // iOS note: Apple controls web-push styling and shows the app
+  // icon; the DP/badge layout applies on Android/Chrome.
+  // No invented text: empty body stays empty (iOS minimal format
+  // sends the message as title only).
+  const body = d.body ? String(d.body).split("\n").slice(-2).join("\n") : "";
+  const opts = {
+    ...(body ? { body } : {}),
+    icon: d.icon || "icon-512.png",
+    badge: "icon-512.png", // existing Duo icon; badge-96.png is local-only (binary cannot go via connector push)
+    tag: d.tag || "duo-msg",
+    renotify: true,
+    timestamp: Date.now(),
+    vibrate: [60],
+    data: { url: "./" },
+  };
+  if (d.image) opts.image = d.image;
+  e.waitUntil((async () => {
+    await self.registration.showNotification(d.title || "DUO", opts);
+    try { if (d.count && navigator.setAppBadge) await navigator.setAppBadge(d.count); } catch {}
+  })());
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window" }).then((l) => (l[0] ? l[0].focus() : self.clients.openWindow("./"))));
+  try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch {}
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => (l[0] ? l[0].focus() : self.clients.openWindow("./"))));
 });
