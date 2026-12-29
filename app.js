@@ -578,9 +578,26 @@ async function refreshMoodTab() {
 
 /* ---------- ASSISTANT ---------- */
 let aiHistory = [];
+/* AI chats clear after a rolling 24 hours; a compact memory note is kept
+   server-side. The UI only ever shows the last 24h, and opening the app
+   triggers the backend cleanup (summarise to memory, then delete raw). */
+const aiCutoff = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+let aiCleanupAt = 0;
+async function cleanupAIChats() {
+  if (!user || Date.now() - aiCleanupAt < 10 * 60 * 1000) return;
+  aiCleanupAt = Date.now();
+  try {
+    const { count } = await sb.from("assistant_messages").select("id", { count: "exact", head: true })
+      .eq("user_id", user.id).in("role", ["user", "assistant"]).lt("created_at", aiCutoff());
+    if (count > 0) await sb.functions.invoke("assistant", { body: { action: "cleanup" } });
+  } catch (e) { /* cleanup retries next open; UI already hides old chats */ }
+}
 async function loadAI() {
-  const { data } = await sb.from("assistant_messages").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
+  const { data } = await sb.from("assistant_messages").select("*").eq("user_id", user.id)
+    .in("role", ["user", "assistant"]).gte("created_at", aiCutoff())
+    .order("created_at", { ascending: false }).limit(30);
   aiHistory = (data || []).reverse().map((r) => ({ role: r.role, content: r.content }));
+  cleanupAIChats();
   $("ai-log").innerHTML = "";
   if (!aiHistory.length) aiBubble("them", "Hi, what is on your mind? Tell me, I am listening.");
   renderAIChips();
@@ -658,7 +675,8 @@ function subscribeAll() {
     (pl) => { if (pl.new.user_id === partner.id) { renderPartnerMood(pl.new); toast((partner.name || "Partner") + ": " + moodName(pl.new.mood)); } }).subscribe();
 }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261229d").catch(() => {});
+setInterval(() => { if (user) { cleanupAIChats(); if (document.getElementById("v-ai")?.classList.contains("on")) loadAI(); } }, 30 * 60 * 1000);
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261229e").catch(() => {});
 boot();
 })();
 
