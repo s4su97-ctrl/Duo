@@ -676,7 +676,12 @@ function subscribeAll() {
 }
 
 setInterval(() => { if (user) { cleanupAIChats(); if (document.getElementById("v-ai")?.classList.contains("on")) loadAI(); } }, 30 * 60 * 1000);
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261230a").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !swReloaded) { swReloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js?v=20261230b").then((r) => r.update()).catch(() => {});
+}
 boot();
 })();
 
