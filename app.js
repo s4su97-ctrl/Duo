@@ -676,7 +676,7 @@ function subscribeAll() {
 }
 
 setInterval(() => { if (user) { cleanupAIChats(); if (document.getElementById("v-ai")?.classList.contains("on")) loadAI(); } }, 30 * 60 * 1000);
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261229e").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js?v=20261230a").catch(() => {});
 boot();
 })();
 
